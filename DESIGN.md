@@ -126,7 +126,7 @@ components:
 
 HI Skill helps students in India show what they can build, explain their own decisions and find jobs that call for those skills. A recruiter should be able to follow a requirement all the way to a piece of work. A student should be able to follow the same path back, question a finding and see what to try next.
 
-**Status** — Part 1 for review. The product direction and constraints marked **Confirmed** come from the brief. The visual system, interaction details, sample copy and release split are **proposals**. Screens describe intended behaviour. Nothing in this document implies a live feature, a validated score or approval to start Parts 2–4.
+**Status** — Part 1 for review. The core scope, scoring, attempt, privacy and ownership decisions were approved on 20 Dec 2026. See [Approved Part 1 decisions](#approved-part-1-decisions--20-dec-2026). The product direction and constraints marked **Confirmed** come from the brief. The visual system, interaction details, sample copy and release split are **proposals**. Screens describe intended behaviour. Nothing in this document implies a live feature, a validated score or approval to start Parts 2–4.
 
 [Visual system](#colors) · [Components](#components) · [Sitemap and screens](#sitemap-and-screen-specifications) · [13 journeys](#user-journeys) · [Verification report](#verification-report) · [Recruiter review](#recruiter-review) · [Fairness](#accessibility-and-fairness) · [Release decisions](#release-scope-and-decisions)
 
@@ -522,6 +522,26 @@ Keep asynchronous analysis, isolated practical execution, a provider-independent
 | Visibility and retention | Start private. Approve the discovery audience, per-job permissions, withdrawal behaviour, retained materials and deletion periods before launch. | Students gain control. Recruiter access can change while a review is underway. |
 | Recruiter access and publication | Confirm who checks employers, handles credentials, approves tasks and can suspend an opening or account. | Manual checks add operational work and make ownership clear. |
 | Fairness evidence | Reconcile the 22-versus-24 answer count and expand the matched-language review set before drawing calibration conclusions. | A smaller initial release avoids claiming coverage the kit cannot demonstrate. |
+
+### Approved Part 1 decisions · 20 Dec 2026
+
+The product owner approved these decisions. Where they differ from a recommendation above, this section takes precedence.
+
+| Decision | Approved outcome |
+|---|---|
+| Skill labels | Keep **Claimed**, **Evidence-supported**, **Assessed** and **Insufficient evidence**. “Assessment-verified” from the handover brief is not used. “Verified” stays reserved for a future, named human-review policy. |
+| First-release scope | Project evidence arrives by file upload. Recruiters attach admin-approved assessment templates. **Direct GitHub connection** and **recruiter-authored assessments** move to the next release. |
+| Scoring | No combined or weighted score, automatic cutoff or ranking. Show each mode's raw mark and denominator with its evidence and confidence. The 20/25/35/20 weights stay out of the product. |
+| Pilot coverage | **All 8 roles** in the kit's `jobs/roles.json` are in pilot scope. This replaces the single-pathway recommendation under *Smallest useful release*. |
+| Skills without assessment items | Launch with the gaps marked. A required skill with no reviewed item shows **No assessment available yet**. Project evidence and the viva can still support it. That message never reads as a low or failed result. Writing and reviewing items for uncovered skills continues after launch, highest-demand first. |
+| Attempts and interruptions | One graded attempt per assessment version. A retake opens after 30 days on a different item set. Practice runs are unlimited and ungraded. A connection or system failure never consumes an attempt. The attempt resumes or goes to admin review. Every attempt stays in history. |
+| Privacy and retention | Recruiter discovery is off until the student turns it on. Sharing is chosen per application. Account deletion removes profile, files and reports within 30 days. Audit logs are kept with personal details redacted. Copies already sent with an application are explained to the student, never presented as erased. |
+| Operational ownership | One **admin** role checks employers, creates recruiter accounts, approves assessment items and translations, and decides report disputes. Each action requires a written reason and is audit-logged. Separate reviewer permissions can follow when the team grows. |
+| Kit answer count | `answers/sample_answers.csv` contains **22** scored answers (A001–A022), not 24. Use 22. |
+
+**Coverage at approval.** The 8 roles require 28 distinct skills. The kit has items for 10 of them: Python 25, SQL 3, Git 2, spreadsheets 2, statistics 2 and networking 2, plus 1 each for HTML and CSS, APIs and JSON, software testing and Linux. The other 18 have none: JavaScript, data structures, debugging, data cleaning, data visualisation, written communication, explaining ideas, teamwork, troubleshooting, customer handling, ticketing tools, requirement gathering, process mapping, backend development, frontend development, test case design, attention to detail and problem solving. Per role: Junior Software Developer 3/7, Web Developer 3/5, Data Analyst 3/6, QA Tester 1/5, IT Support 2/5, Technical Customer Support 0/5, Business Analyst 1/5, Backend Trainee 5/6. Kit items are fictional and must be replaced by reviewed items before a live pilot.
+
+**Still open.** Brand approval and the review of key copy with Hindi and Kannada readers. Deadlines and accommodation policy for timed assessments. Building a matched-language fairness set, since all kit probe sets use English text.
 
 **Review boundary.** This is Part 1 of four. The release horizons above describe product scope, without redefining Parts 2–4. Those parts and all implementation remain pending approval.
 
