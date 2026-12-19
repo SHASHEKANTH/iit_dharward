@@ -1,0 +1,327 @@
+.workspace {
+  display: grid;
+  grid-template-columns: clamp(225px, 18.9vw, 290px) minmax(0, 1fr);
+  max-width: 1600px;
+  margin: auto;
+}
+.rail {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 34px;
+  height: 100dvh;
+  border-right: 1px solid var(--rule);
+  padding: 25px 16px;
+  overflow: auto;
+}
+.rail .brand {
+  padding-left: 14px;
+  font-size: clamp(1.55rem, 2.3vw, 2.15rem);
+}
+.portal-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+}
+.portal-nav a {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--ink);
+  min-height: 52px;
+  padding: 11px 16px;
+  font-size: clamp(1rem, 1.31vw, 1.225rem);
+  letter-spacing: -0.015em;
+  border-radius: 8px;
+  line-height: 1.3;
+}
+.portal-nav a:hover,
+.record.linked:hover {
+  background: var(--paper);
+}
+.portal-nav a[aria-current="page"] {
+  background: var(--tint);
+  color: var(--deep);
+  font-weight: 620;
+}
+.portal-nav a svg {
+  width: 1.26em;
+  height: 1.26em;
+  stroke-width: 1.7;
+}
+.portal-nav a[aria-current="page"] svg {
+  stroke-width: 2.35;
+}
+.rail-base {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.portal-head {
+  min-height: clamp(70px, 5.6vw, 87px);
+  padding: 11px clamp(25px, 3.1vw, 48px);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+.crumb {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--muted);
+  font-size: clamp(1rem, 1.45vw, 1.31rem);
+  letter-spacing: -0.024em;
+}
+.crumb strong {
+  color: var(--ink);
+}
+.portal-head [data-slot="native-select"] {
+  min-width: 135px;
+  border-color: #bccbd5;
+}
+.avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--deep);
+  background: #d7ebe8;
+  font-weight: 630;
+  font-size: 1.08rem;
+}
+.portal-body {
+  padding: clamp(32px, 3vw, 48px) clamp(28px, 3.1vw, 49px) 76px;
+  font-size: clamp(1rem, 1.2vw, 1.18rem);
+}
+.portal-body :is(p, h1, h2, h3, dd, span),
+.public-content :is(h2, h3, span) {
+  overflow-wrap: anywhere;
+}
+.portal-body h1 {
+  font-size: clamp(2.2rem, 3.82vw, 3.75rem);
+  line-height: 1.1;
+  font-weight: 730;
+}
+.intro .subtitle {
+  font-size: clamp(1.02rem, 1.48vw, 1.4rem);
+  color: var(--muted);
+  letter-spacing: -0.015em;
+  margin-top: 10px;
+  line-height: 1.44;
+  text-wrap: pretty;
+}
+.scope {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.scope svg {
+  height: 1.05em;
+  width: 1.05em;
+}
+a.scope {
+  min-height: 44px;
+}
+.intro .actions {
+  column-gap: 26px;
+}
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: clamp(16px, 2.3vw, 38px);
+  margin-block: 20px clamp(26px, 2.7vw, 44px);
+  border-bottom: 1px solid var(--rule);
+}
+.tabs a {
+  padding: 12px 9px 16px;
+  border-bottom: 4px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.16em;
+  font-weight: 510;
+  letter-spacing: -0.02em;
+}
+.tabs a[aria-current="page"] {
+  color: var(--teal);
+  font-weight: 650;
+  border-color: var(--teal);
+}
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(19px, 1.7vw, 28px);
+  align-items: stretch;
+}
+.flow.compact {
+  gap: 10px;
+}
+.flow > .text-link,
+.flow > [data-slot="button"],
+.flow > [data-slot="badge"] {
+  align-self: flex-start;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.64fr) minmax(260px, 1fr);
+  gap: clamp(24px, 2.5vw, 43px);
+}
+.side-content {
+  padding-left: clamp(23px, 2.25vw, 36px);
+  border-left: 1px solid var(--rule);
+  align-self: stretch;
+}
+.side-content h3 {
+  font-size: 1.35em;
+}
+.side-content h3:not(:first-child) {
+  border-top: 1px solid var(--rule);
+  padding-top: 26px;
+}
+.side-content .bracket {
+  font: 550 clamp(0.91rem, 1.16vw, 1.14rem)/1.5 var(--mono);
+  padding-left: 14px;
+}
+.side-content p:not(.small),
+.finding p {
+  font-size: 1.13em;
+  line-height: 1.52;
+  letter-spacing: -0.012em;
+}
+.report-layout .feature-title {
+  font-size: clamp(2rem, 3.15vw, 3.1rem);
+  font-weight: 710;
+  letter-spacing: -0.047em;
+}
+.finding h3 {
+  font-size: clamp(1.25rem, 1.9vw, 1.8rem);
+  margin-bottom: 10px;
+}
+.report-layout .levels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 22px;
+  padding-block: 19px;
+  border-block: 1px solid var(--rule);
+  font-size: 1.1em;
+}
+.levels dt {
+  color: var(--muted);
+}
+.levels dd {
+  font-weight: 610;
+}
+.measures {
+  font-size: 1.1em;
+}
+.measures > div {
+  padding: clamp(13px, 1.1vw, 18px) 0;
+  border-bottom: 1px solid var(--rule);
+}
+.measures dd {
+  font-family: var(--mono);
+  font-size: 0.95em;
+}
+.task {
+  padding: clamp(22px, 2.6vw, 38px);
+  border-radius: 16px;
+  border: 1px solid var(--rule);
+  box-shadow: 0 8px 24px #19232d0e;
+}
+.task h2 {
+  font-size: clamp(1.65rem, 2.15vw, 2.25rem);
+}
+.task p {
+  max-width: 58ch;
+}
+.form-width {
+  max-width: 650px;
+}
+.records {
+  border-top: 1px solid var(--rule);
+}
+.record {
+  display: block;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+.record.spread,
+.record.flow {
+  display: flex;
+}
+.record.linked {
+  padding-inline: 12px;
+  margin-inline: -12px;
+}
+.record p {
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.record h3 + p {
+  margin-top: 5px;
+}
+.record.linked > div {
+  flex: 1;
+}
+.record [data-slot="field-label"] {
+  font-weight: 640;
+  font-size: 1.15rem;
+  flex-grow: 1;
+}
+.record [data-slot="badge"] {
+  max-width: 100%;
+}
+.filters[data-slot="field-group"] {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 18px;
+}
+.timeline {
+  list-style: disc;
+  margin-left: 1.3em;
+  font: 400 0.9rem/2 var(--mono);
+}
+.comparison h3 {
+  padding: 15px 0;
+  color: var(--teal);
+}
+.comparison section {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 20px;
+}
+.comparison section > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+.comparison p {
+  margin-top: 4px;
+}
+.storage-warning {
+  padding: 12px;
+  text-align: center;
+  background: var(--tint);
+}
+[data-slot="radio-group"] [data-slot="field"] {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 5px 16px;
+}
+[data-slot="radio-group"] [data-slot="field"]:has([data-state="checked"]) {
+  background: var(--tint);
+  border-color: var(--teal);
+}
+[data-slot="radio-group"] [data-slot="field-label"] {
+  flex: 1;
+  min-height: 44px;
+  align-items: center;
+  font-family: var(--mono);
+}
+[data-slot="field-legend"] {
+  font-size: 1.12rem;
+}

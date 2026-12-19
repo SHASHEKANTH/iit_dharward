@@ -1,0 +1,332 @@
+@media (max-width: 1170px) {
+  .main-menu {
+    width: 76%;
+  }
+  .site-links {
+    gap: 22px;
+  }
+  .site-auth {
+    gap: 18px;
+  }
+  .specimen-body {
+    grid-template-columns: 53% 47%;
+  }
+  .specimen-base .flex {
+    gap: 8px;
+  }
+  .book-art {
+    width: 104%;
+    max-width: 104%;
+    margin-left: -2%;
+  }
+}
+@media (max-width: 1000px) {
+  [data-slot="button"].mobile-menu {
+    display: inline-flex;
+    padding: 8px 13px;
+    min-height: 44px;
+  }
+  .nav-row {
+    flex-wrap: wrap;
+    padding-block: 14px;
+    gap: 10px;
+  }
+  .main-menu,
+  .portal-nav {
+    display: none;
+  }
+  .main-menu.open,
+  .portal-nav.open {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    gap: 5px;
+    align-items: stretch;
+  }
+  .site-links,
+  .site-auth {
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+  }
+  .site-auth {
+    border-top: 1px solid var(--rule);
+    padding-block: 10px;
+  }
+  .hero {
+    grid-template-columns: 46% 53%;
+  }
+  .hero-intro h1 {
+    font-size: 5.65vw;
+  }
+  .hero-intro > p {
+    font-size: 1.08rem;
+  }
+  .report-stage {
+    padding: 18px;
+  }
+  .specimen {
+    padding-inline: 16px;
+  }
+  .specimen-body {
+    grid-template-columns: 59% 41%;
+  }
+  .specimen-data {
+    font-size: 0.89rem;
+  }
+  .specimen-data h3 {
+    font-size: 2.15rem;
+  }
+  .specimen-top h2 {
+    font-size: 1.05rem;
+  }
+  .workspace {
+    display: block;
+  }
+  .rail {
+    height: auto;
+    display: block;
+    position: static;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+    padding: 14px 4.25%;
+  }
+  .rail .brand {
+    padding-left: 0;
+  }
+  .portal-nav.open {
+    margin-top: 12px;
+  }
+  .portal-nav a {
+    font-size: 1rem;
+    min-height: 46px;
+  }
+  .rail-base {
+    padding-top: 5px;
+  }
+  .portal-head {
+    min-height: 65px;
+    padding: 10px 4.25%;
+  }
+  .portal-body {
+    padding-inline: 4.25%;
+  }
+}
+@media (max-width: 767px) {
+  .wrap,
+  .public-content {
+    width: calc(100% - 40px);
+  }
+  .hero,
+  .how-grid,
+  .split,
+  .filters[data-slot="field-group"],
+  .comparison section > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .hero {
+    padding-block: 42px 32px;
+    max-width: 550px;
+  }
+  .hero-intro h1 {
+    font-size: clamp(2.2rem, 11.35vw, 4.45rem);
+    letter-spacing: -0.055em;
+    line-height: 1.085;
+  }
+  .hero-intro h1 span {
+    white-space: normal;
+  }
+  .stamp {
+    display: none;
+  }
+  .phone-stamp {
+    display: block;
+    width: 111px;
+    margin-top: 14px;
+    transform: rotate(-1.4deg);
+  }
+  .hero-intro > p {
+    margin: 14px 0 23px;
+    max-width: 34ch;
+    font-size: 1.1rem;
+    line-height: 1.48;
+  }
+  .report-stage {
+    margin-inline: -10px;
+    padding: 15px 10px;
+    background-size: 15px 15px;
+  }
+  .specimen {
+    border-radius: 18px;
+    padding-inline: 17px;
+  }
+  .specimen-top,
+  .specimen-base {
+    min-height: 62px;
+  }
+  .specimen-data {
+    display: contents;
+  }
+  .specimen-body {
+    grid-template-columns: 50% 50%;
+    grid-template-rows: auto auto auto;
+    min-height: 0;
+    padding: 14px 0 21px;
+    align-items: center;
+  }
+  .specimen-data h3 {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+  }
+  .specimen-data .project-name {
+    font-size: 1.1rem;
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    margin-bottom: 0;
+  }
+  .book-art {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    max-height: 124px;
+    object-fit: contain;
+    width: 100%;
+    margin: auto;
+  }
+  .specimen-data .bracket {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    font-size: 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: 14px;
+    gap: 3px;
+    line-height: 1.4;
+  }
+  .specimen-base a {
+    font-size: 0.95rem;
+  }
+  .how-grid {
+    max-width: 550px;
+  }
+  .how-grid > div:first-child p {
+    font-size: 1.07rem;
+    margin-right: 0;
+  }
+  .how-grid h2 {
+    font-size: 2.38rem;
+  }
+  .how-grid [data-slot="accordion-trigger"] {
+    font-size: 1.08rem;
+    gap: 14px;
+    padding: 15px 0;
+  }
+  .how-grid [data-slot="accordion-content"] > div {
+    padding-left: 0;
+  }
+  .public-footer > .wrap {
+    gap: 4px;
+  }
+  .portal-body,
+  .rail,
+  .portal-head {
+    padding-inline: 20px;
+  }
+  .portal-body {
+    padding-top: 28px;
+  }
+  .portal-body h1,
+  .public-content h1 {
+    font-size: 2.1rem;
+  }
+  .portal-head {
+    gap: 5px;
+  }
+  .portal-head .crumb span,
+  .portal-head .crumb strong {
+    display: none;
+  }
+  .portal-head [data-slot="native-select"] {
+    min-width: 0;
+    max-width: 125px;
+  }
+  .avatar {
+    width: 44px;
+    height: 44px;
+  }
+  .tabs {
+    margin: 12px 0 24px;
+    gap: 14px;
+  }
+  .tabs a {
+    font-size: 1.03rem;
+  }
+  .side-content {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    padding: 24px 0;
+  }
+  .report-layout .levels {
+    grid-template-columns: 1fr;
+    gap: 3px;
+    font-size: 1rem;
+  }
+  .report-layout .levels dt:not(:first-child) {
+    margin-top: 12px;
+  }
+  .filters[data-slot="field-group"] {
+    gap: 14px;
+  }
+  .record.linked {
+    margin: 0;
+    padding-inline: 0;
+  }
+  .report-layout .measures {
+    font-size: 1rem;
+  }
+  .record .actions {
+    gap: 8px;
+  }
+}
+@media (max-width: 370px) {
+  .wrap,
+  .public-content {
+    width: calc(100% - 32px);
+  }
+  .specimen {
+    padding-inline: 12px;
+  }
+  .specimen-base a {
+    font-size: 0.88rem;
+  }
+  .specimen-base .flex {
+    gap: 4px;
+  }
+  .brand {
+    font-size: 1.4rem;
+  }
+  .portal-head,
+  .rail,
+  .portal-body {
+    padding-inline: 16px;
+  }
+  .portal-head .actions {
+    gap: 5px;
+  }
+  .step-number {
+    font-size: 0.9rem;
+  }
+  .how-grid [data-slot="accordion-trigger"] {
+    font-size: 1rem;
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-data: reduce) {
+  .stamp,
+  .phone-stamp {
+    display: none;
+  }
+}
