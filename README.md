@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # HI Skill
 
 A clickable, local React and TypeScript prototype of the flows in [DESIGN.md](./DESIGN.md).
@@ -20,3 +21,6 @@ Use the same browser tab when switching roles. The example records and session c
 Only use fictional details. The app stores changes in browser session storage. **Sign out** leaves the current workspace and keeps the demo data available for the next role. **Reset demo** in the public footer clears that tab’s saved prototype changes.
 
 The prototype simulates roles and review decisions. It does not authenticate users, upload files, send messages or contact employers. File selection records filenames only. Practice uses an example answer key and leaves viva responses unscored. The sample report illustrates provisional findings. No AI model, code execution service or production database is connected.
+=======
+# iit_dharward
+>>>>>>> origin/main
