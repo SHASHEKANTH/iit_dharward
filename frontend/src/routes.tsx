@@ -1,0 +1,111 @@
+import { createBrowserRouter, Outlet, ScrollRestoration } from "react-router"
+import { About, Contact, Employers, Home, Jobs, NotFound, Privacy, SiteLayout } from "@/pages/site"
+import { JobDetail } from "@/pages/job"
+import {
+  AdminSignIn,
+  AuthCallback,
+  ForgotPassword,
+  NewPassword,
+  RecruiterSignIn,
+  Register,
+  SignIn,
+} from "@/pages/auth"
+import { Portal, RequireRole } from "@/pages/portal"
+import { StudentApplications, StudentHome, studentNav } from "@/pages/student"
+import { StudentProfile } from "@/pages/student-profile"
+import { StudentSkillDetail, StudentSkills } from "@/pages/student-skills"
+import { NewProject, ProjectDetail, StudentProjects } from "@/pages/student-projects"
+import { RecruiterCompany, RecruiterHome, recruiterNav, RequirePasswordSet } from "@/pages/recruiter"
+import { AdminAudit, AdminCompanies, AdminHome, adminNav, AdminRecruiters, AdminSupport } from "@/pages/admin"
+
+function Root() {
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  )
+}
+
+export const router = createBrowserRouter([
+  {
+    element: <Root />,
+    children: [
+      {
+        element: <SiteLayout />,
+        children: [
+          { path: "/", element: <Home /> },
+          { path: "/jobs", element: <Jobs /> },
+          { path: "/jobs/:id", element: <JobDetail /> },
+          { path: "/about", element: <About /> },
+          { path: "/employers", element: <Employers /> },
+          { path: "/privacy", element: <Privacy /> },
+          { path: "/contact", element: <Contact /> },
+          { path: "*", element: <NotFound /> },
+        ],
+      },
+      { path: "/sign-in", element: <SignIn /> },
+      { path: "/register", element: <Register /> },
+      { path: "/forgot-password", element: <ForgotPassword /> },
+      { path: "/reset-password", element: <NewPassword /> },
+      { path: "/auth/callback", element: <AuthCallback /> },
+      { path: "/recruiter/sign-in", element: <RecruiterSignIn /> },
+      {
+        path: "/recruiter/set-password",
+        element: (
+          <RequireRole role="recruiter">
+            <NewPassword firstTime />
+          </RequireRole>
+        ),
+      },
+      { path: "/admin/sign-in", element: <AdminSignIn /> },
+      {
+        path: "/student",
+        element: (
+          <RequireRole role="student">
+            <Portal role="student" nav={studentNav} />
+          </RequireRole>
+        ),
+        children: [
+          { index: true, element: <StudentHome /> },
+          { path: "profile", element: <StudentProfile /> },
+          { path: "skills", element: <StudentSkills /> },
+          { path: "skills/:skillId", element: <StudentSkillDetail /> },
+          { path: "projects", element: <StudentProjects /> },
+          { path: "projects/new", element: <NewProject /> },
+          { path: "projects/:projectId", element: <ProjectDetail /> },
+          { path: "applications", element: <StudentApplications /> },
+        ],
+      },
+      {
+        path: "/recruiter",
+        element: (
+          <RequireRole role="recruiter">
+            <RequirePasswordSet>
+              <Portal role="recruiter" nav={recruiterNav} />
+            </RequirePasswordSet>
+          </RequireRole>
+        ),
+        children: [
+          { index: true, element: <RecruiterHome /> },
+          { path: "company", element: <RecruiterCompany /> },
+        ],
+      },
+      {
+        path: "/admin",
+        element: (
+          <RequireRole role="admin">
+            <Portal role="admin" nav={adminNav} />
+          </RequireRole>
+        ),
+        children: [
+          { index: true, element: <AdminHome /> },
+          { path: "companies", element: <AdminCompanies /> },
+          { path: "recruiters", element: <AdminRecruiters /> },
+          { path: "support", element: <AdminSupport /> },
+          { path: "audit", element: <AdminAudit /> },
+        ],
+      },
+    ],
+  },
+])

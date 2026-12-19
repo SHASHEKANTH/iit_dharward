@@ -97,6 +97,7 @@ Public sign-up can never produce a recruiter or admin, because `app_metadata` ca
 3. Route dependencies check the role (`require_student`, `require_recruiter`, `require_admin_mfa`).
 4. **Database calls run as that user.** Each request opens a transaction, runs `SET LOCAL ROLE authenticated` and stores the verified claims in `request.jwt.claims`. As a result, Row Level Security applies to every API query, just as it would to a direct Supabase call. A backend bug can't read rows the policies forbid.
 5. Background jobs use a separate database role, `hi_worker`, with grants limited to what the worker needs. The Supabase secret key is used only for Admin API calls: creating recruiters and admins, signed storage URLs, and seeding.
+   **Changed in M2 (20 Dec 2026):** instead of a `hi_worker` login, which would add a database password to manage, the worker calls `worker_*` SECURITY DEFINER functions through the Supabase API with the secret key. They are granted to `service_role` only (students and anonymous callers get `insufficient_privilege`, which `supabase/tests/rls_task_queue.sql` checks), and each one validates its input: chunks must belong to the task's project, findings may cite only that project's passages and name only skills the student linked to it. The worker also reads a project's rows and files directly with the secret key. The key lives only in `backend/.env` and is never sent to a browser.
 
 ### 5.3 What the frontend may touch directly
 

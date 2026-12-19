@@ -536,6 +536,10 @@ The product owner approved these decisions. Where they differ from a recommendat
 | Skills without assessment items | Launch with the gaps marked. A required skill with no reviewed item shows **No assessment available yet**. Project evidence and the viva can still support it. That message never reads as a low or failed result. Writing and reviewing items for uncovered skills continues after launch, highest-demand first. |
 | Attempts and interruptions | One graded attempt per assessment version. A retake opens after 30 days on a different item set. Practice runs are unlimited and ungraded. A connection or system failure never consumes an attempt. The attempt resumes or goes to admin review. Every attempt stays in history. |
 | Privacy and retention | Recruiter discovery is off until the student turns it on. Sharing is chosen per application. Account deletion removes profile, files and reports within 30 days. Audit logs are kept with personal details redacted. Copies already sent with an application are explained to the student, never presented as erased. |
+| Labels (reconfirmed 20 Dec) | The master correction prompt asked for "assessment-verified". The owner kept **Assessed**. |
+| Matching | Show **explained counts** ("4 of 5 required skills supported by evidence") with the evidence for each part. No weighted match score and no ranking. |
+| GitHub and recruiter assessments | Brought back into this release: GitHub by **public repository URL** (no OAuth). Recruiters assemble assessments only from **admin-approved items**. |
+| External jobs | HI Skill employer jobs only until a licensed API key exists. Connector architecture and admin review are built. No scraping. |
 | Operational ownership | One **admin** role checks employers, creates recruiter accounts, approves assessment items and translations, and decides report disputes. Each action requires a written reason and is audit-logged. Separate reviewer permissions can follow when the team grows. |
 | Kit answer count | `answers/sample_answers.csv` contains **22** scored answers (A001–A022), not 24. Use 22. |
 

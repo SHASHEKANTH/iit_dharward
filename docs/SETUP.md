@@ -68,6 +68,27 @@ Start the API, then open <http://127.0.0.1:8000/api/v1/health> and the interacti
 
 The commands call `.\.venv\Scripts\python` directly, so there's no need to activate the environment. Activation scripts are often blocked by the PowerShell execution policy.
 
+## 2a. Hosted Supabase project (hi-skill-dev) · needs four steps from you
+
+The database runs on a free hosted Supabase project in Mumbai. Migrations 1–6 are applied.
+These steps need your dashboard login or your password, so only you can do them.
+
+1. **Redirect URLs.** Dashboard → Authentication → URL Configuration. Set *Site URL* to
+   `http://localhost:5173` and add `http://localhost:5173/**` to *Redirect URLs*.
+2. **Email sender.** Supabase's built-in sender only delivers to members of your Supabase
+   team, so real students won't get confirmation emails. Dashboard → Authentication → SMTP
+   Settings: add a free sender such as Brevo or Resend.
+3. **Secret key for the API.** Dashboard → Project Settings → API keys → *Secret keys*. Copy it
+   into `backend/.env` as `SUPABASE_SECRET_KEY=`. Never put it in `frontend/`. Restart the API.
+4. **Create your administrator account** (asks for your password, which isn't shown):
+
+```powershell
+cd backend; .venv\Scripts\python.exe -m scripts.create_admin
+```
+
+Then open `http://localhost:5173/admin/sign-in`, sign in, and scan the QR code with an
+authenticator app (Google Authenticator, Microsoft Authenticator or similar).
+
 ## 3. WSL2 · ⏳ not installed yet
 
 Required by Docker Desktop. Virtualization is already enabled on this PC.
@@ -213,6 +234,36 @@ During setup, under **Additional language data**, tick **Hindi** and **Kannada**
 ```
 
 The list must include `eng`, `hin` and `kan`.
+
+The installer doesn't add Tesseract to PATH, so tell HI Skill where it is. Add this line to `backend\.env`:
+
+```
+TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
+```
+
+## 8. Analysis worker · runs once the secret key is in backend/.env
+
+The worker reads submitted projects and runs the AI review. Without Ollama it still reads the
+files and repository, then the AI step waits and shows "Waiting for the AI service" until Ollama
+is running. It needs `SUPABASE_SECRET_KEY` in `backend\.env` (SETUP §2a).
+
+The project analysis uses `qwen2.5-coder:7b`, so pull it first if you haven't:
+
+```powershell
+ollama pull qwen2.5-coder:7b
+```
+
+Start the worker in its own PowerShell window and leave it running:
+
+```powershell
+cd backend; .venv\Scripts\python.exe -m app.tasks.worker
+```
+
+It logs whether the AI service and OCR are ready. To check from a browser, open
+http://127.0.0.1:8000/api/v1/ai/status while the API is running.
+
+Optional: a GitHub token with no scopes raises the limit for reading public repositories from
+60 to 5,000 requests an hour. Put it in `backend\.env` as `GITHUB_TOKEN=`.
 
 ## What runs where
 

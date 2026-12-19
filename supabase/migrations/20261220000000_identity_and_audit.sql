@@ -1,6 +1,6 @@
 -- HI Skill · migration 1 · identity, role helpers and append-only audit log
 -- See docs/DATABASE.md §2.1, §2.7, §4 and §5.
--- NOT YET APPLIED OR TESTED: run with `supabase db reset` once the local stack is installed.
+-- Applied to hi-skill-dev on 20 Dec 2026. Tested by supabase/tests/rls_core_slice.sql.
 
 -- ---------------------------------------------------------------------------
 -- Schemas and shared types
