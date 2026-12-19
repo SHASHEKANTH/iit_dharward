@@ -6,6 +6,10 @@ It claims one task at a time from the database queue and runs it:
 * project_analysis: send those passages to the local AI model and save its
   validated, source-linked findings as provisional.
 
+Every few seconds it also submits assessment attempts whose time ran out while
+the student was offline. (Attempts are also closed whenever the student's
+browser asks for them, so this is the backstop, not the only check.)
+
 If the AI service is down, analysis tasks wait without using up an attempt.
 The worker uses the secret key, so it runs only on the server, never in a browser.
 """
@@ -32,6 +36,7 @@ MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_CHUNKS = 400
 HEARTBEAT_SECONDS = 60
 AI_WAIT_SECONDS = 300
+EXPIRY_SECONDS = 15
 
 
 class Worker:
@@ -87,6 +92,11 @@ class Worker:
         finally:
             beat.cancel()
         return True
+
+    async def expire_attempts(self) -> int:
+        """Submits timed-out attempts using the server's clock. Returns how many."""
+        count = await self.db.service_rpc("worker_expire_attempts", {})
+        return int(count or 0)
 
     async def _call(self, fn: str, task_id: str, **args: Any) -> Any:
         return await self.db.service_rpc(fn, {"p_task": task_id, **args})
@@ -334,12 +344,18 @@ async def main() -> None:
             "ready" if status.available else status.reason,
             "ready" if worker.ocr.available else "not installed",
         )
+        loop = asyncio.get_running_loop()
+        next_expiry = 0.0
         while True:
+            busy = False
             try:
+                if loop.time() >= next_expiry:
+                    next_expiry = loop.time() + EXPIRY_SECONDS
+                    if closed := await worker.expire_attempts():
+                        log.info("Submitted %s timed-out attempt(s)", closed)
                 busy = await worker.run_once()
             except (SupabaseError, httpx.HTTPError) as e:
                 log.warning("Queue unavailable: %s", e)
-                busy = False
             if not busy:
                 await asyncio.sleep(settings.worker_poll_seconds)
 

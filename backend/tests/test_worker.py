@@ -38,6 +38,8 @@ class FakeSupabase:
         if path.startswith("/rest/v1/rpc/"):
             name = path.rsplit("/", 1)[-1]
             self.rpcs.append((name, json.loads(request.content)))
+            if name == "worker_expire_attempts":
+                return httpx.Response(200, json=2)
             if name == "worker_claim":
                 if not self.task_type:
                     return httpx.Response(200, json=[])
@@ -194,3 +196,12 @@ async def test_unexpected_errors_are_retried_with_a_safe_message() -> None:
     await worker(fake, ScriptedProvider([])).run_once()
     failed = fake.rpc("worker_fail")
     assert failed["p_retryable"] is True and failed["p_error"] == "The project no longer exists"
+
+
+@pytest.mark.anyio
+async def test_expired_attempts_are_submitted_with_the_secret_key() -> None:
+    fake = FakeSupabase(None)
+    w = worker(fake, ScriptedProvider([]))
+    assert await w.expire_attempts() == 2
+    assert fake.names() == ["worker_expire_attempts"]
+    assert fake.keys == {SECRET}
