@@ -4,11 +4,18 @@
 
 Repository: `iit_dharward`
 
-A clickable, local React and TypeScript prototype of the flows in [DESIGN.md](./DESIGN.md).
+An India-first skill verification and recruitment platform, in development. The frontend is a clickable React and TypeScript prototype of the flows in [DESIGN.md](./DESIGN.md). The backend is a FastAPI skeleton with a health check only. No product feature is connected to a backend yet.
+
+| Folder | Contents |
+|---|---|
+| `frontend/` | React + TypeScript + Vite prototype |
+| `backend/` | FastAPI app (Python 3.12) and tests |
+| `supabase/` | Database migrations (not yet applied) |
+| `docs/` | [Architecture](./docs/ARCHITECTURE.md), [database](./docs/DATABASE.md), [API](./docs/API.md), [setup](./docs/SETUP.md) |
 
 ## Run locally
 
-With Node.js and npm installed, run `npm ci` once on a fresh checkout, then `npm run dev`. Open [HI Skill](http://localhost:5173/). The Vite server only listens on localhost. If a copy is already running on that port, use the open site. Run `npm run build` to type-check the app and create a production bundle.
+Full Windows instructions, including the backend and the tools still to install, are in [docs/SETUP.md](./docs/SETUP.md). For the frontend alone, go to the `frontend` folder (`cd frontend`). With Node.js and npm installed, run `npm ci` once on a fresh checkout, then `npm run dev`. Open [HI Skill](http://localhost:5173/). The Vite server only listens on localhost. If a copy is already running on that port, use the open site. Run `npm run build` to type-check the app and create a production bundle.
 
 ## Try the demo
 

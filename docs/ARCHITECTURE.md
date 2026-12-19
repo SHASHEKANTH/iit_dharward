@@ -1,6 +1,6 @@
 # HI Skill — Technical architecture (Part 2)
 
-**Status** — Part 2 draft for review, 20 Dec 2026. Nothing in this document is implemented yet. It describes the target. [DATABASE.md](./DATABASE.md) and [API.md](./API.md) complete it. Product decisions come from [DESIGN.md](../DESIGN.md), including its *Approved Part 1 decisions*.
+**Status** — Part 2 draft for review, 20 Dec 2026. It describes the target. **Built so far (scaffold):** the frontend is in `frontend/`, the `backend/` skeleton serves `GET /api/v1/health` with tests, `supabase/migrations/` holds migration 1 (written but not yet applied), and there are `.env.example` files and [SETUP.md](./SETUP.md). Everything else is still a plan. [DATABASE.md](./DATABASE.md) and [API.md](./API.md) complete it. Product decisions come from [DESIGN.md](../DESIGN.md), including its *Approved Part 1 decisions*.
 
 ## 1. Decisions approved for Part 2
 
