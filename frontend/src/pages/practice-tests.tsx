@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
-import { useNavigate } from "react-router"
+import { Link, useNavigate } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ChevronDown, ChevronRight, ClipboardList, Play, Plus, RotateCcw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -413,6 +413,12 @@ function BuildTest({ open, onClose }: { open: boolean; onClose: () => void }) {
           <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} hint="For example, DBMS unit 3 revision." />
           <fieldset className="choice-group">
             <legend className="field-label">Study materials</legend>
+            <div className="spread" style={{ alignItems: "center", marginBottom: 8 }}>
+              <span className="small muted">Upload notes or previous papers first. Only files already read appear here.</span>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/student/materials" onClick={onClose}>Upload study material</Link>
+              </Button>
+            </div>
             {materials.isLoading ? (
               <Loading rows={2} />
             ) : materials.error ? (
