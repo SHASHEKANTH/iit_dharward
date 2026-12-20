@@ -1,0 +1,3 @@
+# Netlify / Cloudflare Pages SPA fallback.
+# Any deep link or page refresh serves index.html instead of returning 404.
+/*    /index.html   200

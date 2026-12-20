@@ -58,7 +58,7 @@ def main() -> int:
         print(f"Supabase refused: {response.status_code} {response.text[:300]}")
         return 1
     print(f"Created administrator {email}.")
-    print("Next: open http://localhost:5173/admin/sign-in and set up your authenticator app.")
+    print("Next: open /admin/sign-in on the HI Skill site and set up your authenticator app.")
     return 0
 
 

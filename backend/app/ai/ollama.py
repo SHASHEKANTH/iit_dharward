@@ -1,4 +1,4 @@
-"""Ollama provider: a local model server on http://localhost:11434."""
+"""Ollama provider: calls a configured Ollama model server."""
 
 from typing import Any
 
