@@ -292,7 +292,13 @@ export function Home() {
 
 /* -------------------------------------------------------------------- jobs */
 
-type JobFilter = { text?: string; mode?: Enums<"work_mode"> | ""; limit?: number }
+type JobFilter = {
+  text?: string
+  mode?: Enums<"work_mode"> | ""
+  limit?: number
+  /** Replaces the "build your profile" prompt when nothing is open (used inside the portal). */
+  emptyAction?: ReactNode
+}
 
 function usePublicJobs({ text = "", mode = "", limit }: JobFilter) {
   return useQuery({
@@ -316,7 +322,7 @@ function usePublicJobs({ text = "", mode = "", limit }: JobFilter) {
   })
 }
 
-function JobList(filter: JobFilter) {
+export function JobList(filter: JobFilter) {
   const jobs = usePublicJobs(filter)
   if (jobs.isLoading) return <Loading rows={filter.limit ?? 4} />
   if (jobs.error) return <LoadError error={jobs.error} retry={() => jobs.refetch()} />
@@ -325,11 +331,13 @@ function JobList(filter: JobFilter) {
       <Empty
         title={filter.text || filter.mode ? "No jobs match your search" : "No jobs are open right now"}
         action={
-          filter.text || filter.mode ? undefined : (
-            <Button asChild variant="outline">
-              <Link to="/register">Build your profile while you wait</Link>
-            </Button>
-          )
+          filter.text || filter.mode
+            ? undefined
+            : (filter.emptyAction ?? (
+                <Button asChild variant="outline">
+                  <Link to="/register">Build your profile while you wait</Link>
+                </Button>
+              ))
         }
       >
         {filter.text || filter.mode
@@ -384,6 +392,13 @@ export function Jobs() {
         <div className="section-head" style={{ margin: 0 }}>
           <h1 className="page-title">Open jobs</h1>
           <p>Vacancies from employers checked by HI Skill. Nothing here is copied from other sites.</p>
+          <p className="muted small">
+            Students can also browse live vacancies across India in the{" "}
+            <Link className="link" to="/student/jobs">
+              job market
+            </Link>{" "}
+            after signing in.
+          </p>
         </div>
         <form
           className="row"

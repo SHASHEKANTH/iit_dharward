@@ -17,7 +17,7 @@ export const studentNav: NavItem[] = [
   { to: "/student/skills", label: "Skills", icon: Sparkles },
   { to: "/student/projects", label: "Projects", icon: FolderGit2 },
   { to: "/student/applications", label: "Applications", icon: Inbox },
-  { to: "/jobs", label: "Find jobs", icon: BriefcaseBusiness },
+  { to: "/student/jobs", label: "Job market", icon: BriefcaseBusiness },
 ]
 
 function useStudentSummary() {
@@ -441,7 +441,7 @@ export function StudentApplications() {
         <LoadError error={apps.error} retry={() => apps.refetch()} />
       ) : apps.data!.length === 0 ? (
         <section className="panel">
-          <Empty title="No applications yet" action={<Button asChild><Link to="/jobs">Find jobs</Link></Button>}>
+          <Empty title="No applications yet" action={<Button asChild><Link to="/student/jobs">Browse the job market</Link></Button>}>
             Apply from any job page. You choose which submitted projects to share.
           </Empty>
         </section>

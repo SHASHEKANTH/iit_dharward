@@ -274,3 +274,24 @@ Optional: a GitHub token with no scopes raises the limit for reading public repo
 | Supabase API / Postgres / Studio | 54321 / 54322 / 54323 | `supabase start` |
 | Ollama | 11434 | Ollama tray app |
 | Sandbox runner | 8100 | Added in Part 3 |
+
+## Job market (live vacancies)
+
+The student **Job market** page (`/student/jobs`) shows live vacancies from the licensed
+[Adzuna](https://developer.adzuna.com) jobs API. HI Skill never scrapes job sites. Listings are
+fetched on request through the backend, labelled and linked to Adzuna, and never stored.
+
+1. Register at https://developer.adzuna.com and copy your **App ID** and **App key**.
+2. Add them to `backend/.env` (never to `frontend/`):
+
+   ```
+   ADZUNA_APP_ID=your-app-id
+   ADZUNA_APP_KEY=your-app-key
+   ADZUNA_COUNTRY=in
+   ```
+
+3. Restart the API. Without the keys the page says the market isn't connected and still shows
+   jobs posted on HI Skill.
+
+Adzuna's free keys cover personal and academic job search. Commercial use needs a licence from
+Adzuna. Only search words, place and filters are sent to Adzuna, never student data.

@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     # 5,000 requests an hour. A token with no scopes is enough.
     github_token: SecretStr = SecretStr("")
     worker_poll_seconds: float = 5
+    # Job market: free keys from https://developer.adzuna.com. Empty = not connected.
+    adzuna_app_id: str = ""
+    adzuna_app_key: SecretStr = SecretStr("")
+    adzuna_country: Literal["in", "gb", "us"] = "in"
 
     @property
     def supabase_ready(self) -> bool:

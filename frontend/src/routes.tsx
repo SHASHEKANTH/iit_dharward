@@ -13,6 +13,7 @@ import {
 import { Portal, RequireRole } from "@/pages/portal"
 import { StudentApplications, StudentHome, studentNav } from "@/pages/student"
 import { StudentProfile } from "@/pages/student-profile"
+import { JobMarket } from "@/pages/job-market"
 import { StudentSkillDetail, StudentSkills } from "@/pages/student-skills"
 import { NewProject, ProjectDetail, StudentProjects } from "@/pages/student-projects"
 import { RecruiterCompany, RecruiterHome, recruiterNav, RequirePasswordSet } from "@/pages/recruiter"
@@ -75,6 +76,7 @@ export const router = createBrowserRouter([
           { path: "projects/new", element: <NewProject /> },
           { path: "projects/:projectId", element: <ProjectDetail /> },
           { path: "applications", element: <StudentApplications /> },
+          { path: "jobs", element: <JobMarket /> },
         ],
       },
       {

@@ -48,6 +48,26 @@ async def current_principal(
             "The API isn't connected to Supabase. Add SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY "
             "and SUPABASE_SECRET_KEY to backend/.env.",
         )
+    return await _authenticate(supabase, authorization)
+
+
+async def signed_in(
+    supabase: Annotated[Supabase, Depends(get_supabase)],
+    authorization: Annotated[str | None, Header()] = None,
+) -> Principal:
+    """Any signed-in account. Needs only the publishable key, because
+    endpoints using it never touch data with the secret key."""
+    settings = get_settings()
+    if not (settings.supabase_url and settings.supabase_publishable_key):
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "The API isn't connected to Supabase. Add SUPABASE_URL and "
+            "SUPABASE_PUBLISHABLE_KEY to backend/.env.",
+        )
+    return await _authenticate(supabase, authorization)
+
+
+async def _authenticate(supabase: Supabase, authorization: str | None) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in first")
     token = authorization[7:].strip()
@@ -75,3 +95,4 @@ async def require_admin(
 
 
 AdminPrincipal = Annotated[Principal, Depends(require_admin)]
+SignedIn = Annotated[Principal, Depends(signed_in)]
