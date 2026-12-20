@@ -4,7 +4,7 @@
 -- exception, so everything is rolled back.
 -- Expected result: an error whose message starts with "ALL PASSED (rolled back)".
 -- Any message starting with "FAIL" names the broken rule.
--- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–15, 17–19) — ALL PASSED, 12 stages.
+-- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–15, 17–21) — ALL PASSED, 12 stages.
 
 do $test$
 declare

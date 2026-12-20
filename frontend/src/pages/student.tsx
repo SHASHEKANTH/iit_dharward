@@ -66,6 +66,7 @@ function useJobsForSkills(skillIds: string[]) {
         .from("jobs")
         .select("id, title, location, work_mode, published_at, companies(name), job_skills(skill_id, requirement)")
         .eq("status", "confirmed")
+        .is("paused_at", null)
         .order("published_at", { ascending: false })
         .limit(50)
       if (error) throw new Error(explain(error))

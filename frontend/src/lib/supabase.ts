@@ -24,6 +24,12 @@ export function recruiterExchange(id: string) {
   return googleExchange(url, key, id)
 }
 
+/** true or false when Supabase says; null when it couldn't be checked. */
+export async function googleSignInEnabled() {
+  if (!url || !key) return false
+  return googleProviderEnabled(url, key)
+}
+
 /** Stops before leaving the page when Google sign-in is switched off in Supabase. */
 export async function ensureGoogleEnabled() {
   if (!url || !key) throw new Error("Supabase is not configured.")

@@ -103,33 +103,53 @@ function RecentAudit() {
 
 /* -------------------------------------------------------------- companies */
 
+type Decision = "verify" | "reject" | "suspend" | "reinstate"
+const decisionText: Record<Decision, { button: string; title: string; detail: string; needsReason: boolean }> = {
+  verify: { button: "Verify", title: "Verify", detail: "Its jobs can then be published to students.", needsReason: false },
+  reject: { button: "Reject", title: "Reject the check for", detail: "The employer sees your reason and can fix their profile and ask again.", needsReason: true },
+  suspend: { button: "Suspend", title: "Suspend", detail: "Its jobs disappear from the job board and its staff are locked out. They see your reason.", needsReason: true },
+  reinstate: { button: "Reinstate", title: "Reinstate", detail: "Its staff get access back and its live jobs return to the job board.", needsReason: false },
+}
+
+function companyActions(c: { status: string; verification_requested_at: string | null }): Decision[] {
+  if (c.status === "pending") return ["verify", "reject"]
+  if (c.status === "suspended") return ["reinstate"]
+  return ["suspend"]
+}
+
 export function AdminCompanies() {
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState(false)
+  const [deciding, setDeciding] = useState<{ id: string; name: string; decision: Decision } | null>(null)
   const companies = useQuery({
     queryKey: ["admin-companies"],
     queryFn: async () => {
       const { data, error } = await supabase.from("companies").select("*").order("created_at", { ascending: false })
       if (error) throw new Error(explain(error))
-      return data
+      // Requests waiting for a check first, oldest request first.
+      return [...data].sort((a, b) =>
+        (a.verification_requested_at ? 0 : 1) - (b.verification_requested_at ? 0 : 1)
+        || (a.verification_requested_at ?? "").localeCompare(b.verification_requested_at ?? ""))
     },
   })
-  const setStatus = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const { error } = await supabase.from("companies").update({ status }).eq("id", id)
+  const review = useMutation({
+    mutationFn: async ({ id, decision, reason }: { id: string; decision: Decision; reason: string }) => {
+      const { error } = await supabase.rpc("admin_review_company", { p_company: id, p_decision: decision, p_reason: reason || null })
       if (error) throw new Error(explain(error))
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-companies"] }),
+    onSuccess: () => {
+      setDeciding(null)
+      queryClient.invalidateQueries({ queryKey: ["admin-companies"] })
+    },
   })
 
   return (
     <>
       <PageHead
         title="Companies"
-        intro="Add an employer after you have checked it is real. Only verified companies can publish jobs."
+        intro="Check each employer is real before verifying it. Only verified companies can publish jobs."
         actions={<Button onClick={() => setAdding(true)}>Add company</Button>}
       />
-      {setStatus.error && <Notice tone="error">{setStatus.error.message}</Notice>}
       <section className="panel">
         {companies.isLoading ? (
           <Loading />
@@ -137,7 +157,7 @@ export function AdminCompanies() {
           <LoadError error={companies.error} retry={() => companies.refetch()} />
         ) : !companies.data!.length ? (
           <Empty title="No companies yet" action={<Button onClick={() => setAdding(true)}>Add the first company</Button>}>
-            Add an employer, verify it, then create recruiter accounts for its staff.
+            Employers can register themselves, or you can add one and create recruiter accounts for its staff.
           </Empty>
         ) : (
           <table className="table">
@@ -157,33 +177,29 @@ export function AdminCompanies() {
                   <td>
                     <span className="table-title">{c.name}</span>
                     <p className="muted small">{[c.location, c.website].filter(Boolean).join(", ") || "No details yet"}</p>
+                    {c.description && <p className="small">{c.description.slice(0, 200)}{c.description.length > 200 ? "…" : ""}</p>}
+                    {c.review_note && <p className="small muted">Last note: {c.review_note}</p>}
                   </td>
                   <td data-label="Status">
                     <State tone={c.status === "verified" ? "teal" : c.status === "suspended" ? "plain" : "line"}>
-                      {c.status === "verified" ? "Verified" : c.status === "suspended" ? "Suspended" : "Waiting for check"}
+                      {c.status === "verified" ? "Verified" : c.status === "suspended" ? "Suspended"
+                        : c.verification_requested_at ? "Check requested" : c.review_note ? "Returned to employer" : "Not yet requested"}
                     </State>
+                    {c.verification_requested_at && <p className="small muted">Asked {date(c.verification_requested_at)}</p>}
                   </td>
                   <td data-label="Added">{date(c.created_at)}</td>
                   <td>
                     <div className="row" style={{ justifyContent: "flex-end", ...gap(8) }}>
-                      {c.status !== "verified" && (
-                        <Button size="sm" disabled={setStatus.isPending} onClick={() => setStatus.mutate({ id: c.id, status: "verified" })}>
-                          {c.status === "suspended" ? "Reinstate" : "Mark verified"}
-                        </Button>
-                      )}
-                      {c.status !== "suspended" && (
+                      {companyActions(c).map((decision) => (
                         <Button
+                          key={decision}
                           size="sm"
-                          variant="outline"
-                          disabled={setStatus.isPending}
-                          onClick={() => {
-                            if (window.confirm(`Suspend ${c.name}? Its jobs disappear from the job board.`))
-                              setStatus.mutate({ id: c.id, status: "suspended" })
-                          }}
+                          variant={decision === "verify" || decision === "reinstate" ? "default" : "outline"}
+                          onClick={() => { review.reset(); setDeciding({ id: c.id, name: c.name, decision }) }}
                         >
-                          Suspend
+                          {decisionText[decision].button}
                         </Button>
-                      )}
+                      ))}
                     </div>
                   </td>
                 </tr>
@@ -192,8 +208,64 @@ export function AdminCompanies() {
           </table>
         )}
       </section>
+      <ReviewCompany
+        target={deciding}
+        pending={review.isPending}
+        error={review.error?.message}
+        onClose={() => setDeciding(null)}
+        onConfirm={(reason) => deciding && review.mutate({ id: deciding.id, decision: deciding.decision, reason })}
+      />
       <AddCompany open={adding} onOpenChange={setAdding} />
     </>
+  )
+}
+
+function ReviewCompany({ target, pending, error, onClose, onConfirm }: {
+  target: { name: string; decision: Decision } | null
+  pending: boolean
+  error?: string
+  onClose: () => void
+  onConfirm: (reason: string) => void
+}) {
+  const [reason, setReason] = useState("")
+  const text = target ? decisionText[target.decision] : null
+  return (
+    <Dialog open={Boolean(target)} onOpenChange={(o) => { if (!o) { setReason(""); onClose() } }}>
+      <DialogContent>
+        {target && text && (
+          <>
+            <DialogHeader>
+              <DialogTitle>{text.title} {target.name}?</DialogTitle>
+              <DialogDescription>{text.detail}</DialogDescription>
+            </DialogHeader>
+            <form
+              className="form"
+              onSubmit={(e) => {
+                e.preventDefault()
+                onConfirm(reason.trim())
+              }}
+            >
+              {error && <Notice tone="error">{error}</Notice>}
+              <TextArea
+                label={text.needsReason ? "Reason for the employer" : "Note for the employer"}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                maxLength={500}
+                rows={3}
+                optional={!text.needsReason}
+                required={text.needsReason}
+                minLength={text.needsReason ? 5 : undefined}
+                hint="The employer sees this. It's also kept in the audit log."
+              />
+              <div className="row" style={gap(8)}>
+                <Submit pending={pending}>{text.button}</Submit>
+                <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+              </div>
+            </form>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }
 

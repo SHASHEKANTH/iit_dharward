@@ -1,24 +1,27 @@
 import { useState, type FormEvent, type ReactNode } from "react"
-import { Navigate } from "react-router"
+import { Link, Navigate } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, House, KeyRound } from "lucide-react"
+import { Briefcase, Building2, House, KeyRound } from "lucide-react"
 import { ensureGoogleEnabled, explain, recruiterExchange, supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { GoogleDisabled, startGoogle } from "@/lib/recruiterGoogle"
 import { recruiterDestination } from "@/lib/recruiterAuth"
 import { useAuth } from "@/lib/auth"
 import { date } from "@/lib/format"
+import { jobState, verificationGaps } from "@/lib/jobs"
+import { removeLogo, uploadLogo, useLogoUrl } from "@/lib/logos"
 import type { NavItem } from "@/pages/portal"
 import { StatTile } from "@/pages/portal"
 import { gap, LoadError, Loading, Notice, PageHead, State, Submit, TextArea, TextField } from "@/ui"
 
 export const recruiterNav: NavItem[] = [
   { to: "/recruiter", label: "Overview", icon: House, end: true },
+  { to: "/recruiter/jobs", label: "Jobs", icon: Briefcase },
   { to: "/recruiter/company", label: "Company", icon: Building2 },
   { to: "/recruiter/set-password", label: "Change password", icon: KeyRound },
 ]
 
-function useRecruiter() {
+export function useRecruiter() {
   const { session } = useAuth()
   return useQuery({
     queryKey: ["recruiter-self", session?.user.id],
@@ -97,10 +100,10 @@ export function RecruiterHome() {
   const me = useRecruiter()
   const counts = useQuery({
     queryKey: ["recruiter-counts", me.data?.company_id],
-    enabled: Boolean(me.data),
+    enabled: Boolean(me.data?.companies),
     queryFn: async () => {
       const [jobs, applications] = await Promise.all([
-        supabase.from("jobs").select("id, status").eq("company_id", me.data!.company_id),
+        supabase.from("jobs").select("id, status, paused_at, published_at, closes_at").eq("company_id", me.data!.company_id),
         supabase.from("job_applications").select("id, stage"),
       ])
       if (jobs.error) throw new Error(explain(jobs.error))
@@ -119,20 +122,18 @@ export function RecruiterHome() {
         <p>Ask HI Skill to link your account to a company.</p>
       </Notice>
     )
+  if (!me.data.companies) return <CompanyLocked />
   const company = me.data.companies
   const jobs = counts.data?.jobs ?? []
   const apps = counts.data?.applications ?? []
+  const live = jobs.filter((j) => jobState(j) === "live").length
 
   return (
     <>
       <PageHead title={company?.name ?? "Overview"} intro={`Signed in as ${me.data.full_name}${me.data.job_title ? `, ${me.data.job_title}` : ""}.`} actions={company && <CompanyStatus status={company.status} />} />
       <div className="stack" style={gap(24)}>
         {company?.status === "verified" && <GoogleConnection />}
-        {company?.status === "pending" && (
-          <Notice title="HI Skill is checking your company">
-            <p>You can complete your company profile now. Publishing jobs opens once the check is done.</p>
-          </Notice>
-        )}
+        {company?.status === "pending" && <VerificationNotice company={company} />}
         {company?.status === "suspended" && (
           <Notice tone="error" title="Your company is suspended">
             <p>Your jobs are hidden from students. Contact HI Skill to resolve this.</p>
@@ -144,16 +145,140 @@ export function RecruiterHome() {
           <LoadError error={counts.error} />
         ) : (
           <div className="stats">
-            <StatTile label="Published jobs" value={jobs.filter((j) => j.status === "confirmed").length} detail={`${jobs.filter((j) => j.status === "draft").length} drafts`} />
+            <StatTile label="Live jobs" value={live} detail={`${jobs.filter((j) => j.status === "draft").length} drafts`} />
             <StatTile label="Applicants" value={apps.length} detail={`${apps.filter((a) => a.stage === "applied").length} not yet reviewed`} />
             <StatTile label="Shortlisted" value={apps.filter((a) => a.stage === "shortlisted").length} />
             <StatTile label="In interview" value={apps.filter((a) => a.stage === "interview").length} />
           </div>
         )}
-        <Notice title="Job posting and applicant review are the next release">
-          <p>Your company profile is ready to edit today. Creating jobs, reviewing applicants and candidate search follow in the recruitment milestone.</p>
+        <div className="row" style={{ ...gap(8), flexWrap: "wrap" }}>
+          <Button asChild><Link to="/recruiter/jobs/new">New job</Link></Button>
+          <Button asChild variant="outline"><Link to="/recruiter/jobs">Manage jobs</Link></Button>
+        </div>
+        <Notice title="Applicant review is the next release">
+          <p>You can draft and publish jobs today. Reviewing applicants, skill requirements and assessments follow in the next phases.</p>
         </Notice>
       </div>
+    </>
+  )
+}
+
+type CompanyRow = NonNullable<NonNullable<ReturnType<typeof useRecruiter>["data"]>["companies"]>
+
+/** Where the company is in HI Skill's check, and the reason when it was turned down. */
+function VerificationNotice({ company }: { company: CompanyRow }) {
+  const queryClient = useQueryClient()
+  const gaps = verificationGaps(company)
+  const request = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("request_company_verification")
+      if (error) throw new Error(explain(error))
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["recruiter-self"] }),
+  })
+  if (company.verification_requested_at)
+    return (
+      <Notice title="HI Skill is checking your company">
+        <p>You asked on {date(company.verification_requested_at)}. You can draft jobs meanwhile; publishing opens once the check is done.</p>
+      </Notice>
+    )
+  return (
+    <Notice tone={company.review_note ? "error" : "info"} title={company.review_note ? "HI Skill couldn't verify your company yet" : "Ask HI Skill to check your company"}>
+      {company.review_note && <p>Reason: {company.review_note}</p>}
+      {gaps.length ? (
+        <p>
+          Add {gaps.join(", ").replace(/, ([^,]*)$/, " and $1")} to your <Link className="link" to="/recruiter/company">company profile</Link>, then ask for a check.
+        </p>
+      ) : (
+        <p>Your profile is complete. HI Skill checks the company is real before its jobs reach students.</p>
+      )}
+      {request.error && <p className="small">{request.error.message}</p>}
+      <Button size="sm" style={{ marginTop: 10 }} disabled={gaps.length > 0 || request.isPending} onClick={() => request.mutate()}>
+        {company.review_note ? "Ask for another check" : "Ask for a check"}
+      </Button>
+    </Notice>
+  )
+}
+
+function CompanyLogo({ company }: { company: CompanyRow }) {
+  const queryClient = useQueryClient()
+  const logo = useLogoUrl(company.logo_path)
+  const change = useMutation({
+    mutationFn: async (file: File | null) => {
+      if (file) await uploadLogo(company.id, file, company.logo_path)
+      else if (company.logo_path) await removeLogo(company.id, company.logo_path)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["recruiter-self"] })
+      queryClient.invalidateQueries({ queryKey: ["company-logo"] })
+    },
+  })
+  return (
+    <section className="panel stack" style={gap(12)}>
+      <h2>Logo</h2>
+      {company.logo_path && logo.data ? (
+        <img src={logo.data} alt={`${company.name} logo`} style={{ maxWidth: 160, maxHeight: 96, objectFit: "contain" }} />
+      ) : company.logo_path && logo.isLoading ? (
+        <Loading rows={1} />
+      ) : company.logo_path ? (
+        <p className="small muted">The logo couldn't be shown right now.</p>
+      ) : (
+        <p className="small muted">No logo yet. Students see your company name instead.</p>
+      )}
+      {change.error && <Notice tone="error">{change.error.message}</Notice>}
+      <div className="row" style={{ ...gap(8), flexWrap: "wrap" }}>
+        <label>
+          <Button asChild variant="outline" size="sm" disabled={change.isPending}>
+            <span>{company.logo_path ? "Replace logo" : "Upload logo"}</span>
+          </Button>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            disabled={change.isPending}
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = ""
+              if (file) change.mutate(file)
+            }}
+          />
+        </label>
+        {company.logo_path && (
+          <Button size="sm" variant="ghost" disabled={change.isPending} onClick={() => change.mutate(null)}>
+            Remove
+          </Button>
+        )}
+      </div>
+      <p className="small muted">PNG, JPG or WebP, up to 1 MB. Only shown publicly once HI Skill has verified your company.</p>
+    </section>
+  )
+}
+
+/** A suspended company's employers can't open company data, but can read why. */
+function CompanyLocked() {
+  const status = useQuery({
+    queryKey: ["employer-company-status"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("employer_company_status")
+      if (error) throw new Error(explain(error))
+      return data[0] ?? null
+    },
+  })
+  if (status.isLoading) return <Loading />
+  if (status.error) return <LoadError error={status.error} retry={() => status.refetch()} />
+  return (
+    <>
+      <PageHead title={status.data?.company_name ?? "Company"} actions={status.data && <CompanyStatus status={status.data.status} />} />
+      {status.data?.status === "suspended" ? (
+        <Notice tone="error" title="Your company is suspended">
+          {status.data.review_note && <p>Reason: {status.data.review_note}</p>}
+          <p>Your jobs are hidden from students and company tools are locked. <Link className="link" to="/contact">Contact HI Skill</Link> to resolve this.</p>
+        </Notice>
+      ) : (
+        <Notice tone="error" title="Your company can't be opened">
+          <p>Sign out and sign in again. If this keeps happening, contact HI Skill.</p>
+        </Notice>
+      )}
     </>
   )
 }
@@ -254,6 +379,7 @@ export function RecruiterCompany() {
   return (
     <>
       <PageHead title="Company profile" intro="Students see this on every job you publish." actions={<CompanyStatus status={company.status} />} />
+      {company.status === "pending" && <div style={{ marginBottom: 16 }}><VerificationNotice company={company} /></div>}
       <div className="grid-2">
         <form className="panel form" onSubmit={submit}>
           {save.error && <Notice tone="error">{save.error.message}</Notice>}
@@ -266,7 +392,9 @@ export function RecruiterCompany() {
             <Submit pending={save.isPending}>Save company profile</Submit>
           </div>
         </form>
-        <aside className="panel">
+        <aside className="stack" style={gap(16)}>
+          <CompanyLogo company={company} />
+          <section className="panel">
           <dl className="facts">
             <dt>Status</dt>
             <dd>
@@ -280,7 +408,14 @@ export function RecruiterCompany() {
             )}
             <dt>Added</dt>
             <dd>{date(company.created_at)}</dd>
+            {company.reviewed_at && company.review_note && (
+              <>
+                <dt>HI Skill's note</dt>
+                <dd>{company.review_note}</dd>
+              </>
+            )}
           </dl>
+          </section>
         </aside>
       </div>
     </>

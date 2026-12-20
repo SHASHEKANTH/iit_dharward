@@ -24,6 +24,7 @@ import { AdminAssessments } from "@/pages/admin-assessments"
 import { StudentSkillDetail, StudentSkills } from "@/pages/student-skills"
 import { NewProject, ProjectDetail, StudentProjects } from "@/pages/student-projects"
 import { RecruiterCompany, RecruiterHome, recruiterNav, RequirePasswordSet } from "@/pages/recruiter"
+import { RecruiterJobEditor, RecruiterJobs } from "@/pages/recruiter-jobs"
 import { AdminAudit, AdminCompanies, AdminHome, adminNav, AdminRecruiters, AdminSupport } from "@/pages/admin"
 
 function Root() {
@@ -105,6 +106,8 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <RecruiterHome /> },
           { path: "company", element: <RecruiterCompany /> },
+          { path: "jobs", element: <RecruiterJobs /> },
+          { path: "jobs/:id", element: <RecruiterJobEditor /> },
         ],
       },
       {

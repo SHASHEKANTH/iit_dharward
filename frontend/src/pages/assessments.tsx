@@ -134,6 +134,7 @@ export function Assessments() {
         .from("jobs")
         .select("id,title,companies!inner(name,status,data_origin)")
         .eq("status", "confirmed")
+        .is("paused_at", null)
         .eq("data_origin", "live")
         .eq("companies.status", "verified")
         .eq("companies.data_origin", "live")

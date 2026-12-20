@@ -232,6 +232,10 @@ export type Database = {
       }
       companies: {
         Row: {
+          logo_path: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          verification_requested_at: string | null
           created_at: string
           created_by: string | null
           data_origin: Database["public"]["Enums"]["data_origin"]
@@ -246,6 +250,10 @@ export type Database = {
           website: string | null
         }
         Insert: {
+          logo_path?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          verification_requested_at?: string | null
           created_at?: string
           created_by?: string | null
           data_origin?: Database["public"]["Enums"]["data_origin"]
@@ -260,6 +268,10 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          logo_path?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          verification_requested_at?: string | null
           created_at?: string
           created_by?: string | null
           data_origin?: Database["public"]["Enums"]["data_origin"]
@@ -379,6 +391,7 @@ export type Database = {
       }
       jobs: {
         Row: {
+          paused_at: string | null
           closed_reason: string | null
           closes_at: string | null
           company_id: string
@@ -398,6 +411,7 @@ export type Database = {
           work_mode: Database["public"]["Enums"]["work_mode"]
         }
         Insert: {
+          paused_at?: string | null
           closed_reason?: string | null
           closes_at?: string | null
           company_id: string
@@ -417,6 +431,7 @@ export type Database = {
           work_mode: Database["public"]["Enums"]["work_mode"]
         }
         Update: {
+          paused_at?: string | null
           closed_reason?: string | null
           closes_at?: string | null
           company_id?: string
@@ -1523,6 +1538,16 @@ export type Database = {
       submit_attempt: { Args:{p_attempt:string}; Returns:Json }
       publish_generated_exam: { Args:{p_exam:string}; Returns:undefined }
       recruiter_google_status: { Args: never; Returns: string }
+      request_company_verification: { Args: never; Returns: string }
+      admin_review_company: {
+        Args: { p_company: string; p_decision: string; p_reason?: string | null }
+        Returns: string
+      }
+      employer_company_status: {
+        Args: never
+        Returns: { company_name: string; status: string; review_note: string | null; reviewed_at: string | null }[]
+      }
+      duplicate_job: { Args: { p_job: string }; Returns: string }
       register_employer_company: {
         Args: {
           p_company: string

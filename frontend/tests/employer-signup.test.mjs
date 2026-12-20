@@ -64,3 +64,14 @@ test("invalid forms never reach the server; provider errors are explained", asyn
   const down = client(() => new Response("down", { status: 503 }))
   await assert.rejects(signUpEmployer(down.auth, good, "/"), /unavailable/)
 })
+
+test("an unconfirmed email says so instead of a generic failure", async () => {
+  const { authenticateRecruiter, EmailNotConfirmed } = await import("../src/lib/recruiterAuth.ts")
+  const { auth } = client(() => Response.json({ error_code: "email_not_confirmed", msg: "Email not confirmed" }, { status: 400 }))
+  await assert.rejects(authenticateRecruiter(auth, "hiring@example.org", "correct horse battery", false), (err) => {
+    assert.ok(err instanceof EmailNotConfirmed)
+    assert.equal(err.email, "hiring@example.org")
+    assert.match(err.message, /Confirm your email/)
+    return true
+  })
+})

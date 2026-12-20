@@ -295,6 +295,7 @@ function usePublicJobs({ text = "", mode = "", limit }: JobFilter) {
           "id, title, location, work_mode, experience, salary_min, salary_max, published_at, closes_at, companies(name), job_skills(skills(name))",
         )
         .eq("status", "confirmed")
+        .is("paused_at", null)
         .order("published_at", { ascending: false })
       if (mode) query = query.eq("work_mode", mode)
       const clean = text.trim().replace(/[%,()*]/g, " ")

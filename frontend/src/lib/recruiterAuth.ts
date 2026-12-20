@@ -74,6 +74,24 @@ export async function signUpEmployer(auth: Auth, form: EmployerSignup, redirectT
   return { confirm: !data.session }
 }
 
+export class EmailNotConfirmed extends Error {
+  email: string
+  constructor(email: string) {
+    super("Confirm your email first. Open the link we sent you, then sign in again.")
+    this.email = email
+  }
+}
+
+/** Sends the sign-up confirmation link again. */
+export async function resendConfirmation(auth: Auth, email: string, redirectTo: string) {
+  const { error } = await auth.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } })
+  if (error) {
+    failure("resend", error)
+    if (error.status === 429) throw new Error("An email was sent recently. Wait a minute, then try again.")
+    throw new Error("The confirmation email couldn't be sent. Try again shortly or contact HI Skill.")
+  }
+}
+
 export function recruiterDestination(user: User) {
   return user.app_metadata?.recruiter_password_set === true
     ? "/recruiter"
@@ -98,6 +116,7 @@ export async function authenticateRecruiter(auth: Auth, email: string, value: st
   if (error || !data.session) {
     failure(setup ? "recovery" : "password", error)
     if (error?.status === 429) throw new Error("Too many attempts. Please try again later.")
+    if (!setup && error?.code === "email_not_confirmed") throw new EmailNotConfirmed(email)
     if (!error?.status || error.status >= 500) throw new Error("Sign-in unavailable. Try again shortly.")
     throw new Error(setup
       ? "This code is invalid or expired. Ask HI Skill for a new code."

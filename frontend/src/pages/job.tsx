@@ -13,6 +13,8 @@ import {
 import { explain, supabase } from "@/lib/supabase"
 import { useAuth } from "@/lib/auth"
 import { date, levelLabel, salary, stageLabel, workMode } from "@/lib/format"
+import { today } from "@/lib/jobs"
+import { useLogoUrl } from "@/lib/logos"
 import { Empty, gap, LoadError, Loading, Notice, State, Submit, TextArea, useTitle } from "@/ui"
 
 export function JobDetail() {
@@ -23,7 +25,7 @@ export function JobDetail() {
       const { data, error } = await supabase
         .from("jobs")
         .select(
-          "*, companies(name, location, website, description), job_skills(min_level, requirement, skills(name, category))",
+          "*, companies(name, location, website, description, logo_path), job_skills(min_level, requirement, skills(name, category))",
         )
         .eq("id", id)
         .maybeSingle()
@@ -68,7 +70,7 @@ async function loadJobShape() {
   const { data } = await supabase
     .from("jobs")
     .select(
-      "*, companies(name, location, website, description), job_skills(min_level, requirement, skills(name, category))",
+      "*, companies(name, location, website, description, logo_path), job_skills(min_level, requirement, skills(name, category))",
     )
     .maybeSingle()
   return data
@@ -78,12 +80,16 @@ function JobBody({ job }: { job: JobData }) {
   const pay = salary(job.salary_min, job.salary_max)
   const required = job.job_skills.filter((s) => s.requirement === "required")
   const preferred = job.job_skills.filter((s) => s.requirement === "preferred")
-  const open = job.status === "confirmed" && (!job.closes_at || job.closes_at >= new Date().toISOString().slice(0, 10))
+  const open = job.status === "confirmed" && !job.paused_at && (!job.closes_at || job.closes_at >= today())
+  const logo = useLogoUrl(job.companies?.logo_path)
 
   return (
     <div className="grid-2" style={{ marginTop: 8 }}>
       <article className="stack" style={gap(28)}>
         <header className="stack" style={gap(12)}>
+          {logo.data && (
+            <img src={logo.data} alt={`${job.companies?.name ?? "Company"} logo`} style={{ maxWidth: 120, maxHeight: 64, objectFit: "contain", alignSelf: "flex-start" }} />
+          )}
           <h1 className="page-title">{job.title}</h1>
           <div className="job-facts" style={{ fontSize: "1rem" }}>
             <span className="row" style={gap(6)}>

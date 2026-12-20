@@ -1,7 +1,7 @@
 -- HI Skill · test for migration 20 (employer self-registration)
 -- One transaction, always rolled back by the final raise. Expected final message:
 --   ALL PASSED (rolled back): ...
--- Last run: 20 Dec 2026 on hi-skill-dev after migration 20 was applied (migrations 1–15, 17–20) — ALL PASSED, 7 stages.
+-- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–15, 17–21) — ALL PASSED, 7 stages.
 
 do $test$
 declare

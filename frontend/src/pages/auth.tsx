@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router"
 import { Button } from "@/components/ui/button"
-import { ensureGoogleEnabled, explain, RECRUITER_EMAIL_DOMAIN, recruiterExchange, supabase } from "@/lib/supabase"
+import { ensureGoogleEnabled, explain, googleSignInEnabled, RECRUITER_EMAIL_DOMAIN, recruiterExchange, supabase } from "@/lib/supabase"
 import { finishGoogle, GoogleDisabled, googleMessage, startGoogle } from "@/lib/recruiterGoogle"
 import {
-  authenticateRecruiter, changeRecruiterPassword, checkRecruiterLogin, recruiterDestination, recruiterLoginEmail,
-  signUpEmployer,
+  authenticateRecruiter, changeRecruiterPassword, checkRecruiterLogin, EmailNotConfirmed, recruiterDestination,
+  recruiterLoginEmail, resendConfirmation, signUpEmployer,
 } from "@/lib/recruiterAuth"
 import { homeFor, useAuth, type Role } from "@/lib/auth"
 import { gap, Logo, Notice, Submit, TextField, useTitle } from "@/ui"
@@ -520,6 +520,14 @@ export function RecruiterSignIn() {
   const navigate = useNavigate()
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
+  const [unconfirmed, setUnconfirmed] = useState("")
+  const [resent, setResent] = useState("")
+  const [google, setGoogle] = useState<boolean | null>(null)
+  useEffect(() => {
+    let active = true
+    void googleSignInEnabled().then((on) => active && setGoogle(on)).catch(() => active && setGoogle(null))
+    return () => { active = false }
+  }, [])
   if (!ready) return null
   if (session && !pending) {
     if (role === "recruiter" && !setup) return <Navigate to={recruiterDestination(session.user)} replace />
@@ -539,14 +547,27 @@ export function RecruiterSignIn() {
     if (problem) return setError(problem)
     setPending(true)
     setError("")
+    setUnconfirmed("")
+    setResent("")
     try {
       const destination = await authenticateRecruiter(
         supabase.auth, recruiterLoginEmail(login, RECRUITER_EMAIL_DOMAIN), String(form.get("credential")), setup,
       )
       navigate(destination, { replace: true })
     } catch (err) {
+      if (err instanceof EmailNotConfirmed) setUnconfirmed(err.email)
       setError(err instanceof Error ? err.message : "Sign-in unavailable. Try again shortly.")
       setPending(false)
+    }
+  }
+
+  async function resend() {
+    setResent("")
+    try {
+      await resendConfirmation(supabase.auth, unconfirmed, `${window.location.origin}/auth/callback`)
+      setResent(`A new confirmation link is on its way to ${unconfirmed}. Check your spam folder too.`)
+    } catch (err) {
+      setResent(err instanceof Error ? err.message : "The confirmation email couldn't be sent.")
     }
   }
 
@@ -557,7 +578,7 @@ export function RecruiterSignIn() {
       aside="HI Skill checks every company before its jobs reach students. Students only hear from real companies."
     >
       {demo && <Notice>Local demo with sample data. Sign in as jakkularohit.</Notice>}
-      {!setup && !demo && (
+      {!setup && !demo && google !== false && (
         <div className="stack" style={gap(8)}>
           <Button type="button" variant="outline" size="lg" disabled={pending} onClick={async () => {
             setPending(true)
@@ -578,7 +599,19 @@ export function RecruiterSignIn() {
         <Notice tone="success">Email confirmed. Sign in with your work email and password to register your company.</Notice>
       )}
       <form key={String(setup)} className="form" onSubmit={submit}>
-        {error && <Notice tone="error">{error}</Notice>}
+        {error && (
+          <Notice tone="error">
+            {error}
+            {unconfirmed && (
+              <>
+                <Button type="button" size="sm" variant="outline" style={{ marginTop: 10 }} onClick={() => void resend()}>
+                  Send the confirmation email again
+                </Button>
+                {resent && <p className="small" style={{ marginTop: 8 }}>{resent}</p>}
+              </>
+            )}
+          </Notice>
+        )}
         <TextField
           label={setup ? "Username" : "Username or work email"}
           name="username"

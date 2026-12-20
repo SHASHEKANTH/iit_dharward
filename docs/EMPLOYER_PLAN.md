@@ -83,6 +83,29 @@ Each phase is tested before the next starts. Each phase's migrations wait for yo
 - **Checks.** Frontend 47 tests pass (4 new in `employer-signup.test.mjs`); `tsc` and the build pass; backend 114 pass. Both pages were checked in the browser without submitting.
 - **Not tested end to end.** That needs a real sign-up with email confirmation, done by you. Supabase's built-in email sender allows only a few emails an hour; custom SMTP fixes that.
 
+## Phase 2 results (20 Dec 2026)
+
+- **Migration 21, `20261220002000_company_verification_and_jobs.sql`, was applied to hi-skill-dev on 20 Dec 2026.** After applying, these all pass on the live database: `rls_company_jobs.sql` (7 stages), `rls_core_slice.sql` (12) and `rls_employer_registration.sql` (7). The security advisor reported nothing new: `admin_review_company` and `employer_company_status` check the caller themselves, like the other callable functions.
+- **Company verification.**
+  - Employers ask for a check once the profile has a description, location and website. The server sets the request time.
+  - Admins verify, reject, suspend or reinstate through `admin_review_company`. Rejecting or suspending needs a reason of at least 5 characters, which the employer sees. Every decision is audited.
+  - A suspended company's staff are locked out (existing rule). `employer_company_status` still tells them the status and reason.
+- **Logos.** Private `company-logos` bucket, one PNG, JPG or WebP file of up to 1 MB per company. Anyone can see a verified company's logo; employers see their own; admins see all.
+- **Jobs.**
+  - Draft, publish (verified companies only), edit, pause, resume, close with a reason, reopen and duplicate.
+  - A paused job is hidden from the board and takes no applications, but applicants still see it.
+  - Only a draft that was never published and has no applicants can be deleted.
+  - A published job can't go back to draft, and a closing date can't be in the past.
+- **Frontend.**
+  - `/recruiter/jobs` (list with filters and actions) and `/recruiter/jobs/:id` (editor).
+  - The company page has logo upload and the verification request.
+  - The admin Companies page lists requests first, with a reason dialog.
+  - Job lists hide paused jobs; job pages show the logo.
+  - Sign-in explains an unconfirmed email and can resend the link; the Google button is hidden while Google is off.
+- **Checks.** Frontend 52 tests pass (`jobs.test.mjs` is new); `tsc` and the build pass; backend 114 pass.
+- **Not yet tested in the browser with a signed-in employer.** The public job board loads again with the migration applied.
+- **Skill requirements** on jobs are Phase 3. The editor says so.
+
 ## Also open
 
 - **Migration 16** (`20261220001500_real_assessment_evidence.sql`, not applied) would block student practice tests, as noted in `STUDENT_SKILL_PLAN.md`. Phases 4–5 touch the same assessment functions, so I'll propose a corrected version then.
