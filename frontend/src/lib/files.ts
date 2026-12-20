@@ -6,10 +6,10 @@ export const projectFileRule = {
   bucket: "project-files",
   maxBytes: 25 * 1024 * 1024,
   extensions:
-    "pdf doc docx ppt pptx xls xlsx odt txt md csv json yml yaml xml png jpg jpeg webp gif svg zip py ipynb js jsx ts tsx java c h cpp hpp cs go rs rb php kt swift sql html css scss sh r".split(
+    "pdf doc docx ppt pptx xls xlsx odt txt md csv json yml yaml xml png jpg jpeg webp gif svg zip py ipynb js jsx ts tsx java c h cpp hpp cs go rs rb php kt swift sql html css scss sh r mp4 webm mov".split(
       " ",
     ),
-  describe: "PDF, Office documents, images, source code or a .zip, up to 25 MB each",
+  describe: "PDF, Office documents, images, source code, a short video or a .zip, up to 25 MB each",
 }
 export const documentFileRule = {
   bucket: "student-documents",
@@ -39,6 +39,9 @@ const mimeByExtension: Record<string, string> = {
   webp: "image/webp",
   gif: "image/gif",
   zip: "application/zip",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
 }
 
 export const extensionOf = (name: string) => name.split(".").pop()?.toLowerCase() ?? ""

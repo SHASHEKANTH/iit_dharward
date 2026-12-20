@@ -2,28 +2,35 @@ import { AssessmentSummary } from "@/pages/assessments"
 import { ClipboardList } from "lucide-react"
 import { Link } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { BookOpen, BriefcaseBusiness, ListChecks, FileStack, FolderGit2, House, Inbox, Sparkles, Target, UserRound } from "lucide-react"
+import { BadgeCheck, BookOpen, BriefcaseBusiness, ClipboardCheck, FileStack, FileText, FolderGit2, House, Inbox, ListChecks, ListTodo, Sparkles, Target, TrendingUp, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CategoryBars, ChartFrame, LevelBars, LevelRadar, StageDonut, WeeklyBars } from "@/components/charts"
 import { explain, supabase } from "@/lib/supabase"
 import { useAuth } from "@/lib/auth"
 import { date, dateTime, levelLabel, stageLabel, workMode } from "@/lib/format"
 import { stages, useEvidence, type Evidence, type Stage } from "@/lib/skills"
+import { statusText, statusTone, summaryCounts, usePortfolio } from "@/lib/evidence"
 import type { NavItem } from "@/pages/portal"
 import { StatTile } from "@/pages/portal"
 import { Empty, gap, LoadError, Loading, Notice, PageHead, State } from "@/ui"
 
 export const studentNav: NavItem[] = [
   { to: "/student", label: "Overview", icon: House, end: true },
-  { to: "/student/profile", label: "Profile", icon: UserRound },
-  { to: "/student/skill-profile", label: "Skill profile", icon: Target },
+  { to: "/student/skill-profile", label: "My skill profile", icon: Target },
+  { to: "/student/skills", label: "Claimed skills", icon: Sparkles },
+  { to: "/student/verified", label: "Verified skills", icon: BadgeCheck },
+  { to: "/student/assessments", label: "Assessments", icon: ClipboardList },
+  { to: "/student/practical", label: "Practical tasks", icon: ListTodo },
+  { to: "/student/projects", label: "My projects", icon: FolderGit2 },
+  { to: "/student/portfolio", label: "Evidence portfolio", icon: FileStack },
+  { to: "/student/grow", label: "Skill gap analysis", icon: TrendingUp },
+  { to: "/student/learn", label: "What to learn next", icon: ClipboardCheck },
+  { to: "/student/reports", label: "My reports", icon: FileText },
+  { to: "/student/jobs", label: "Recommended jobs", icon: BriefcaseBusiness },
+  { to: "/student/applications", label: "Applications", icon: Inbox },
   { to: "/student/materials", label: "Study materials", icon: BookOpen },
   { to: "/student/practice", label: "Practice tests", icon: ListChecks },
-  { to: "/student/assessments", label: "Assessments", icon: ClipboardList },
-  { to: "/student/skills", label: "Skills", icon: Sparkles },
-  { to: "/student/projects", label: "Projects", icon: FolderGit2 },
-  { to: "/student/applications", label: "Applications", icon: Inbox },
-  { to: "/student/jobs", label: "Job market", icon: BriefcaseBusiness },
+  { to: "/student/profile", label: "Profile", icon: UserRound },
 ]
 
 function useStudentSummary() {
@@ -175,6 +182,7 @@ function activityLink(kind: string | null, ref: string | null) {
 }
 
 function Overview({ s, e }: { s: Summary; e: Evidence }) {
+  const portfolio = usePortfolio()
   const counts = Object.fromEntries(stages.map((st) => [st.id, e.skills.filter((k) => k.stage === st.id).length])) as Record<Stage, number>
   const submitted = e.current.filter((p) => p.status === "submitted").length
   const active = s.applications.filter((a) => !["withdrawn", "not_selected"].includes(a.stage)).length
@@ -201,16 +209,74 @@ function Overview({ s, e }: { s: Summary; e: Evidence }) {
   return (
     <div className="stack" style={gap(24)}>
       <div className="stats">
-        <StatTile to="/student/skills" label="Claimed skills" value={e.skills.length} detail={`${counts.evidence_supported} evidence-supported, ${counts.assessed} assessed`} />
+        <StatTile to="/student/skills" label="Claimed skills" value={e.skills.length} detail="Self-declared" />
         <StatTile
-          to="/student/skills"
-          label="Awaiting analysis"
-          value={counts.awaiting_review}
-          detail={counts.insufficient ? `${counts.insufficient} need more evidence` : "skills with submitted evidence"}
+          to="/student/verified"
+          label="Verified skills"
+          value={summaryCounts(portfolio.data).verified}
+          detail={`${summaryCounts(portfolio.data).review} waiting for review`}
         />
         <StatTile to="/student/projects" label="Projects" value={e.current.length} detail={`${submitted} submitted, ${e.current.length - submitted} draft`} />
         <StatTile to="/student/applications" label="Applications" value={s.applications.length} detail={`${active} in progress`} />
       </div>
+
+      {portfolio.data && (
+        <section className="panel stack" style={gap(12)}>
+          <div className="panel-head">
+            <h2>Verification snapshot</h2>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/student/verified">View evidence</Link>
+            </Button>
+          </div>
+          <p className="small muted">
+            Levels use explicit rubric rules. Claimed skills stay SELF-DECLARED until evidence supports them.
+          </p>
+          <div className="chips">
+            {portfolio.data.verified
+              .filter((v) => v.status !== "not_assessed")
+              .slice(0, 8)
+              .map((v) => (
+                <State key={v.skill_id} tone={statusTone(v.status)}>
+                  {v.name}: {statusText(v.status)}
+                  {v.level ? ` · L${v.level}` : ""}
+                </State>
+              ))}
+            {portfolio.data.verified.filter((v) => v.status !== "not_assessed").length === 0 && (
+              <State tone="plain">No evidence assessed yet</State>
+            )}
+          </div>
+          <div className="row" style={{ ...gap(8), flexWrap: "wrap" }}>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/student/practical">Practical tasks</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/student/portfolio">Evidence portfolio</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/student/learn">What to learn next</Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link to="/student/reports">My reports</Link>
+            </Button>
+          </div>
+          {portfolio.data.recommendations.filter((r) => r.status === "active" || r.status === "in_progress").length > 0 && (
+            <div className="list">
+              {portfolio.data.recommendations
+                .filter((r) => r.status === "active" || r.status === "in_progress")
+                .slice(0, 2)
+                .map((r) => (
+                  <div key={r.id} className="list-item">
+                    <div>
+                      <strong>{r.skill} · {r.recommended_topic}</strong>
+                      <p className="small muted">{r.weakness}</p>
+                    </div>
+                    <State tone="line">{r.status.replaceAll("_", " ")}</State>
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {steps.length > 0 && (
         <section className="panel next-steps">

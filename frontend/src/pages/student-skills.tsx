@@ -10,10 +10,12 @@ import { useAuth } from "@/lib/auth"
 import { date, dateTime, levelHint, levelLabel } from "@/lib/format"
 import { SkillFindings } from "@/components/analysis"
 import { stageById, stages, useEvidence, useSkillLibrary, type ClaimedSkill, type Evidence, type Stage } from "@/lib/skills"
+import { levelText, statusText, statusTone, usePortfolio } from "@/lib/evidence"
 import { Empty, gap, LoadError, Loading, Notice, PageHead, SelectField, SkillLabels, State, Submit, TextArea, TextField } from "@/ui"
 
 export function StudentSkills() {
   const evidence = useEvidence()
+  const portfolio = usePortfolio()
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("")
@@ -31,14 +33,39 @@ export function StudentSkills() {
   return (
     <>
       <PageHead
-        title="Skills"
-        intro="Adding a skill records a claim. It becomes evidence-supported or assessed only through your work and assessments."
+        title="Claimed skills"
+        intro="Every skill you add here is SELF-DECLARED. It becomes verified only through assessments, practical tasks and reviewed projects."
         actions={
-          <Button onClick={() => setAdding(true)}>
-            <Plus aria-hidden /> Add a skill
+          <Button asChild variant="outline">
+            <Link to="/student/verified">Verified skills</Link>
           </Button>
         }
       />
+      {portfolio.data && portfolio.data.verified.some((v) => v.status !== "not_assessed") && (
+        <section className="panel stack" style={{ ...gap(10), marginBottom: 20 }}>
+          <div className="spread">
+            <h2>Verified skills</h2>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/student/verified">Open verification evidence</Link>
+            </Button>
+          </div>
+          <div className="list">
+            {portfolio.data.verified
+              .filter((v) => v.status !== "not_assessed")
+              .map((v) => (
+                <div key={v.skill_id} className="list-item">
+                  <div>
+                    <strong>{v.name}</strong>
+                    <p className="small muted">{v.explanation}</p>
+                  </div>
+                  <State tone={statusTone(v.status)}>
+                    {statusText(v.status)}{v.level != null ? ` · ${levelText(v.level)}` : ""}
+                  </State>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
       {evidence.isLoading ? (
         <Loading rows={4} />
       ) : evidence.error ? (
@@ -86,7 +113,7 @@ export function StudentSkills() {
                   <tr>
                     <th scope="col">Skill</th>
                     <th scope="col">Claimed level</th>
-                    <th scope="col">Where it stands</th>
+                    <th scope="col">Verification</th>
                     <th scope="col">Evidence</th>
                     <th scope="col">Added</th>
                   </tr>
@@ -98,13 +125,23 @@ export function StudentSkills() {
                         <Link className="table-title" to={`/student/skills/${s.skill_id}`}>
                           {s.name}
                         </Link>
-                        <span className="muted small">{s.category}</span>
+                        <span className="muted small">{s.category}</span>{" "}
+                        <State tone="line">SELF-DECLARED</State>
                       </td>
                       <td data-label="Claimed level">
                         {s.claimed_level} · {levelLabel[s.claimed_level]}
                       </td>
-                      <td data-label="Where it stands">
-                        <StageChip stage={s.stage} />
+                      <td data-label="Verification">
+                        {(() => {
+                          const decision = portfolio.data?.verified.find((v) => v.skill_id === s.skill_id)
+                          if (!decision || decision.status === "not_assessed") return <State tone="plain">Not assessed</State>
+                          return (
+                            <State tone={statusTone(decision.status)}>
+                              {statusText(decision.status)}{decision.level != null ? ` · ${levelText(decision.level)}` : ""}
+                            </State>
+                          )
+                        })()}
+                        <div className="small muted"><StageChip stage={s.stage} /></div>
                       </td>
                       <td data-label="Evidence">{evidenceText(s)}</td>
                       <td data-label="Added">{date(s.claimed_at)}</td>
@@ -415,6 +452,7 @@ export function StudentSkillDetail() {
             </p>
           </section>
           <SkillEvidence skill={skill} data={evidence.data!} />
+          <VerificationDetails skillId={skill.skill_id} />
           <section className="panel">
             <div className="panel-head">
               <h2>Assessments</h2>
@@ -424,7 +462,7 @@ export function StudentSkillDetail() {
           <SkillFindings skillId={skill.skill_id} />
         </div>
         <div className="stack" style={gap(20)}>
-          <ClaimEditor skill={skill} />
+          <ClaimEditor key={skill.skill_id} skill={skill} />
           <section className="panel">
             <div className="panel-head">
               <h2>History</h2>
@@ -496,6 +534,41 @@ function SkillEvidence({ skill, data }: { skill: ClaimedSkill; data: Evidence })
           ))}
         </div>
       )}
+    </section>
+  )
+}
+
+function VerificationDetails({ skillId }: { skillId: string }) {
+  const portfolio = usePortfolio()
+  const item = portfolio.data?.verified.find((v) => v.skill_id === skillId)
+  if (portfolio.isLoading) return <Loading rows={1} />
+  if (!item || item.status === "not_assessed")
+    return (
+      <section className="panel">
+        <h2>Verification</h2>
+        <p className="muted">
+          No verification decision yet. Add a graded assessment, a passed practical task or a reviewed project for this skill.
+        </p>
+        <Link className="text-link" to="/student/verified">How verification works</Link>
+      </section>
+    )
+  return (
+    <section className="panel stack" style={gap(10)}>
+      <div className="spread">
+        <h2>Verification</h2>
+        <State tone={statusTone(item.status)}>
+          {statusText(item.status)}{item.level != null ? ` · ${levelText(item.level)}` : ""}
+        </State>
+      </div>
+      <p>{item.explanation}</p>
+      {(item.criteria_met?.length ?? 0) > 0 && (
+        <p className="small"><strong>Criteria met:</strong> {item.criteria_met!.join(" | ")}</p>
+      )}
+      {(item.criteria_missed?.length ?? 0) > 0 && (
+        <p className="small"><strong>Still needed:</strong> {item.criteria_missed!.join(" | ")}</p>
+      )}
+      {item.limitations && <p className="small muted">Limitations: {item.limitations}</p>}
+      <Link className="text-link" to="/student/verified">Open full evidence and appeal options</Link>
     </section>
   )
 }

@@ -298,7 +298,7 @@ function usePublicJobs({ text = "", mode = "", limit }: JobFilter) {
         .is("paused_at", null)
         .order("published_at", { ascending: false })
       if (mode) query = query.eq("work_mode", mode)
-      const clean = text.trim().replace(/[%,()*]/g, " ")
+      const clean = text.trim().replace(/[%,()*_'"\\]/g, " ")
       if (clean) query = query.or(`title.ilike.%${clean}%,location.ilike.%${clean}%`)
       if (limit) query = query.limit(limit)
       const { data, error } = await query
@@ -479,16 +479,16 @@ export function Employers() {
   return (
     <Prose
       title="Hire with HI Skill"
-      intro="Recruiter accounts are created by HI Skill after we check that your company is real. There is no public sign-up for employers."
+      intro="Recruiter accounts are only for real companies that HI Skill has verified. Send a registration request and we check your company before your jobs reach students."
     >
       <h2>How to get an account</h2>
       <ul>
-        <li>Send us your company name, website and the work email of the person who will hire.</li>
-        <li>We confirm the company and create a recruiter username and a one-time password.</li>
-        <li>You sign in, set your own password and publish jobs once your company is verified.</li>
+        <li>Start a request on the <Link className="link" to="/recruiter/register">employer registration page</Link> with your company name, website and work email.</li>
+        <li>We confirm the company and create your recruiter sign-in.</li>
+        <li>You sign in, set your own password or use Google, and publish jobs once your company is verified.</li>
       </ul>
       <p>
-        <Link className="link" to="/contact?topic=jobs">
+        <Link className="link" to="/recruiter/register">
           Request a recruiter account
         </Link>
       </p>

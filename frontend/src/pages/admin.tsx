@@ -1,4 +1,4 @@
-import { ClipboardList } from "lucide-react"
+import { ClipboardList, FileCheck2, ListTodo } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Building2, Copy, House, Inbox, Route, ScrollText, UserRoundCog } from "lucide-react"
@@ -33,6 +33,8 @@ import {
 export const adminNav: NavItem[] = [
   { to: "/admin", label: "Overview", icon: House, end: true },
   { to: "/admin/assessments", label: "Assessments", icon: ClipboardList },
+  { to: "/admin/practical", label: "Practical tasks", icon: ListTodo },
+  { to: "/admin/reviews", label: "Reviews and appeals", icon: FileCheck2 },
   { to: "/admin/roles", label: "Career roles", icon: Route },
   { to: "/admin/companies", label: "Companies", icon: Building2 },
   { to: "/admin/recruiters", label: "Recruiters", icon: UserRoundCog },

@@ -10,6 +10,8 @@ import {
   type JobAction, type JobForm, type JobState,
 } from "@/lib/jobs"
 import { useRecruiter } from "@/pages/recruiter"
+import { useSkillLibrary } from "@/lib/skills"
+import { edb, levelText } from "@/lib/evidence"
 import { Empty, gap, LoadError, Loading, Notice, PageHead, SelectField, State, Submit, TextArea, TextField } from "@/ui"
 
 const stateTone: Record<JobState, "teal" | "line" | "plain"> = {
@@ -241,6 +243,137 @@ export function RecruiterJobs() {
   )
 }
 
+function JobSkillEditor({ jobId }: { jobId: string | null }) {
+  const qc = useQueryClient()
+  const library = useSkillLibrary()
+  const [skillId, setSkillId] = useState("")
+  const [minLevel, setMinLevel] = useState("2")
+  const [requirement, setRequirement] = useState("required")
+  const [error, setError] = useState<string | null>(null)
+  const rows = useQuery({
+    queryKey: ["job-skills", jobId],
+    enabled: !!jobId,
+    queryFn: async () => {
+      const { data, error: e } = await edb
+        .from("job_skills")
+        .select("skill_id,min_level,requirement,skills(name,category)")
+        .eq("job_id", jobId!)
+        .order("requirement")
+      if (e) throw new Error(explain(e))
+      return (data ?? []) as { skill_id: string; min_level: number; requirement: string; skills?: { name?: string; category?: string } | null }[]
+    },
+  })
+  const add = useMutation({
+    mutationFn: async () => {
+      const { error: e } = await edb.from("job_skills").insert({
+        job_id: jobId,
+        skill_id: skillId,
+        min_level: Number(minLevel),
+        requirement,
+      })
+      if (e) throw new Error(explain(e))
+    },
+    onSuccess: () => {
+      setSkillId("")
+      setError(null)
+      qc.invalidateQueries({ queryKey: ["job-skills", jobId] })
+      qc.invalidateQueries({ queryKey: ["recruiter-job"] })
+    },
+  })
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error: e } = await edb.from("job_skills").delete().eq("job_id", jobId!).eq("skill_id", id)
+      if (e) throw new Error(explain(e))
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["job-skills", jobId] })
+      qc.invalidateQueries({ queryKey: ["recruiter-job"] })
+    },
+  })
+  const existing = rows.data ?? []
+  const taken = new Set(existing.map((r) => r.skill_id))
+  const options: [string, string][] = [
+    ["", "Choose a skill"],
+    ...(library.data?.skills ?? []).filter((s) => !taken.has(s.id)).map((s) => [s.id, `${s.name} (${s.category})`] as [string, string]),
+  ]
+  return (
+    <section className="panel stack" style={{ gap: 10 }}>
+      <h2>Skill requirements</h2>
+      <p className="muted small">
+        Choose the skills and minimum level this job needs. Students see these on the job and in their skill gap
+        analysis. Only verified evidence counts towards a requirement.
+      </p>
+      {!jobId ? (
+        <p className="small muted">Save the job first. Then add the skills it requires.</p>
+      ) : rows.isLoading ? (
+        <Loading rows={1} />
+      ) : rows.error ? (
+        <LoadError error={rows.error} retry={() => rows.refetch()} />
+      ) : (
+        <>
+          {existing.length === 0 ? (
+            <p className="small muted">No skill requirements yet.</p>
+          ) : (
+            <div className="list">
+              {existing.map((r) => (
+                <div key={r.skill_id} className="list-item">
+                  <div>
+                    <strong>{r.skills?.name ?? "Skill"}</strong>
+                    <p className="small muted">
+                      {r.requirement === "required" ? "Required" : "Preferred"} · minimum{" "}
+                      {levelText(r.min_level + 2)}
+                    </p>
+                  </div>
+                  <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(r.skill_id)}>
+                    Remove
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          <SelectField label="Add a skill" value={skillId} onChange={(e) => setSkillId(e.target.value)} options={options} />
+          <div className="grid-2">
+            <SelectField
+              label="Minimum verified level"
+              value={minLevel}
+              onChange={(e) => setMinLevel(e.target.value)}
+              options={[
+                ["1", "Entry: level 3 (Beginner)"],
+                ["2", "Working: level 4 (Developing)"],
+                ["3", "Strong: level 5 (Intermediate)"],
+                ["4", "Advanced: level 6 (Advanced)"],
+              ]}
+            />
+            <SelectField
+              label="Priority"
+              value={requirement}
+              onChange={(e) => setRequirement(e.target.value)}
+              options={[
+                ["required", "Required"],
+                ["preferred", "Preferred"],
+              ]}
+            />
+          </div>
+          {(error || add.error || remove.error) && (
+            <Notice tone="error">{error ?? (add.error ?? remove.error)?.message}</Notice>
+          )}
+          <Button
+            size="sm"
+            disabled={!skillId || add.isPending}
+            onClick={() => {
+              if (!skillId) return setError("Choose a skill to add.")
+              setError(null)
+              add.mutate()
+            }}
+          >
+            Add skill requirement
+          </Button>
+        </>
+      )}
+    </section>
+  )
+}
+
 const emptyForm: JobForm = {
   title: "", description: "", location: "", work_mode: "on_site", experience: "Fresher",
   salary_min: "", salary_max: "", closes_at: "",
@@ -382,13 +515,7 @@ export function RecruiterJobEditor() {
               <JobActions job={current} canPublish={canPublish} hideEdit />
             </section>
           )}
-          <section className="panel stack" style={gap(8)}>
-            <h2>Skill requirements</h2>
-            <p className="muted">
-              Choosing the skills and levels this job needs comes in the next release. Students then see exactly which
-              skills they have assessed against them.
-            </p>
-          </section>
+          <JobSkillEditor jobId={current?.id ?? null} />
         </aside>
       </div>
     </>

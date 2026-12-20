@@ -26,6 +26,14 @@ import { NewProject, ProjectDetail, StudentProjects } from "@/pages/student-proj
 import { RecruiterCompany, RecruiterHome, recruiterNav, RequirePasswordSet } from "@/pages/recruiter"
 import { RecruiterJobEditor, RecruiterJobs } from "@/pages/recruiter-jobs"
 import { AdminAudit, AdminCompanies, AdminHome, adminNav, AdminRecruiters, AdminSupport } from "@/pages/admin"
+import { StudentVerified } from "@/pages/student-verified"
+import { StudentPortfolio } from "@/pages/student-portfolio"
+import { StudentLearnNext, StudentSkillGap } from "@/pages/student-grow"
+import { StudentReports } from "@/pages/student-reports"
+import { StudentPractical } from "@/pages/student-practical"
+import { RecruiterCandidate, RecruiterCandidates, RecruiterCompare } from "@/pages/recruiter-candidates"
+import { AdminPractical } from "@/pages/admin-practical"
+import { AdminReviews } from "@/pages/admin-reviews"
 
 function Root() {
   return (
@@ -87,6 +95,13 @@ export const router = createBrowserRouter([
           { path: "assessments/:attemptId", element: <ExamAttempt /> },
           { path: "skills", element: <StudentSkills /> },
           { path: "skills/:skillId", element: <StudentSkillDetail /> },
+          { path: "verified", element: <StudentVerified /> },
+          { path: "practical", element: <StudentPractical /> },
+          { path: "portfolio", element: <StudentPortfolio /> },
+          { path: "gap", element: <StudentSkillGap /> },
+          { path: "grow", element: <StudentSkillGap /> },
+          { path: "learn", element: <StudentLearnNext /> },
+          { path: "reports", element: <StudentReports /> },
           { path: "projects", element: <StudentProjects /> },
           { path: "projects/new", element: <NewProject /> },
           { path: "projects/:projectId", element: <ProjectDetail /> },
@@ -108,6 +123,9 @@ export const router = createBrowserRouter([
           { path: "company", element: <RecruiterCompany /> },
           { path: "jobs", element: <RecruiterJobs /> },
           { path: "jobs/:id", element: <RecruiterJobEditor /> },
+          { path: "candidates", element: <RecruiterCandidates /> },
+          { path: "candidates/:studentId", element: <RecruiterCandidate /> },
+          { path: "compare", element: <RecruiterCompare /> },
         ],
       },
       {
@@ -125,6 +143,8 @@ export const router = createBrowserRouter([
           { path: "recruiters", element: <AdminRecruiters /> },
           { path: "support", element: <AdminSupport /> },
           { path: "audit", element: <AdminAudit /> },
+          { path: "practical", element: <AdminPractical /> },
+          { path: "reviews", element: <AdminReviews /> },
         ],
       },
     ],

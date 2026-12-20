@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
 import { Link, Navigate } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Briefcase, Building2, House, KeyRound } from "lucide-react"
+import { Briefcase, Building2, GitCompareArrows, House, KeyRound, UsersRound } from "lucide-react"
 import { ensureGoogleEnabled, explain, recruiterExchange, supabase } from "@/lib/supabase"
 import { Button } from "@/components/ui/button"
 import { GoogleDisabled, startGoogle } from "@/lib/recruiterGoogle"
@@ -17,6 +17,8 @@ import { gap, LoadError, Loading, Notice, PageHead, State, Submit, TextArea, Tex
 export const recruiterNav: NavItem[] = [
   { to: "/recruiter", label: "Overview", icon: House, end: true },
   { to: "/recruiter/jobs", label: "Jobs", icon: Briefcase },
+  { to: "/recruiter/candidates", label: "Applicants", icon: UsersRound },
+  { to: "/recruiter/compare", label: "Compare", icon: GitCompareArrows },
   { to: "/recruiter/company", label: "Company", icon: Building2 },
   { to: "/recruiter/set-password", label: "Change password", icon: KeyRound },
 ]
@@ -155,8 +157,11 @@ export function RecruiterHome() {
           <Button asChild><Link to="/recruiter/jobs/new">New job</Link></Button>
           <Button asChild variant="outline"><Link to="/recruiter/jobs">Manage jobs</Link></Button>
         </div>
-        <Notice title="Applicant review is the next release">
-          <p>You can draft and publish jobs today. Reviewing applicants, skill requirements and assessments follow in the next phases.</p>
+        <Notice title="Evidence-based applicant review is available">
+          <p>
+            Open <Link className="link" to="/recruiter/candidates">Applicants</Link> to see claimed and verified skills for your
+            jobs, review evidence and request more. Add required skills to a job in its editor.
+          </p>
         </Notice>
       </div>
     </>

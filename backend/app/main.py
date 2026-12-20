@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
-from app.api import admin_accounts, ai_status, assessments, health, job_market
+from app.api import admin_accounts, ai_status, assessments, evidence, health, job_market
 from app.core.config import get_settings
 
 
@@ -28,6 +28,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_accounts.router, prefix=settings.api_prefix)
     app.include_router(ai_status.router, prefix=settings.api_prefix)
     app.include_router(assessments.router, prefix=settings.api_prefix)
+    app.include_router(evidence.router, prefix=settings.api_prefix)
     app.include_router(job_market.router, prefix=settings.api_prefix)
     return app
 

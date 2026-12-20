@@ -10,7 +10,8 @@ import { bytes, date, dateTime } from "@/lib/format"
 import { checkFile, mimeFor, openPrivateFile, projectFileRule, storageKey, upload } from "@/lib/files"
 import { useEvidence, type Evidence } from "@/lib/skills"
 import { AnalysisPanel, AnalysisResults } from "@/components/analysis"
-import { Empty, gap, LoadError, Loading, Notice, PageHead, State, Submit, TextArea, TextField } from "@/ui"
+import { edb, projectTypeLabels } from "@/lib/evidence"
+import { Empty, gap, LoadError, Loading, Notice, PageHead, SelectField, State, Submit, TextArea, TextField } from "@/ui"
 
 
 export function StudentProjects() {
@@ -101,6 +102,9 @@ type Draft = {
   repository_url: string
   live_url: string
   technologies: string
+  project_type: string
+  documentation_url: string
+  video_url: string
 }
 
 const githubRepo = /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}\/?$/
@@ -115,6 +119,9 @@ function validate(d: Draft) {
   else if (repo.startsWith("https://github.com") && !githubRepo.test(repo))
     e.repository_url = "Link one repository, like https://github.com/yourname/project"
   if (d.live_url.trim() && !/^https:\/\/\S+\.\S+/.test(d.live_url.trim())) e.live_url = "Use a full address starting with https://"
+  if (d.documentation_url.trim() && !/^https:\/\/\S+/.test(d.documentation_url.trim())) e.documentation_url = "Use a full address starting with https://"
+  if (d.video_url.trim() && !/^https:\/\/\S+/.test(d.video_url.trim())) e.video_url = "Use a full address starting with https://"
+  if (!projectTypeLabels[d.project_type]) e.project_type = "Choose a project type."
   if (d.technologies.split(",").filter((t) => t.trim()).length > 30) e.technologies = "List up to 30."
   return e
 }
@@ -127,6 +134,9 @@ function toRow(d: Draft) {
     personal_contribution: d.personal_contribution.trim() || null,
     repository_url: d.repository_url.trim().replace(/\/$/, "") || null,
     live_url: d.live_url.trim() || null,
+    project_type: d.project_type,
+    documentation_url: d.documentation_url.trim() || null,
+    video_url: d.video_url.trim() || null,
     technologies: [...new Set(d.technologies.split(",").map((t) => t.trim()).filter(Boolean))].slice(0, 30),
   }
 }
@@ -192,11 +202,38 @@ function ProjectFields({ d, set, errors }: { d: Draft; set: (k: keyof Draft, v: 
         onChange={(e) => set("live_url", e.target.value)}
         error={errors.live_url}
       />
+      <SelectField
+        label="Project type"
+        value={d.project_type}
+        onChange={(e) => set("project_type", e.target.value)}
+        error={errors.project_type}
+        options={Object.entries(projectTypeLabels)}
+      />
+      <TextField
+        label="Documentation link"
+        optional
+        inputMode="url"
+        placeholder="https://"
+        value={d.documentation_url}
+        onChange={(e) => set("documentation_url", e.target.value)}
+        error={errors.documentation_url}
+        hint="A README, report or design document. Uploading a file or link does not verify a skill by itself."
+      />
+      <TextField
+        label="Demo video link"
+        optional
+        inputMode="url"
+        placeholder="https://"
+        value={d.video_url}
+        onChange={(e) => set("video_url", e.target.value)}
+        error={errors.video_url}
+        hint="You can also upload a short MP4, WebM or MOV file as a project file."
+      />
     </div>
   )
 }
 
-const emptyDraft: Draft = { title: "", problem: "", team_size: "", personal_contribution: "", repository_url: "", live_url: "", technologies: "" }
+const emptyDraft: Draft = { title: "", problem: "", team_size: "", personal_contribution: "", repository_url: "", live_url: "", technologies: "", project_type: "software", documentation_url: "", video_url: "" }
 
 export function NewProject() {
   const { session } = useAuth()
@@ -206,7 +243,7 @@ export function NewProject() {
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
   const create = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase
+      const { data, error } = await edb
         .from("projects")
         .insert({ student_id: session!.user.id, ...toRow(d) })
         .select("id")
@@ -354,6 +391,7 @@ function refreshAll(qc: ReturnType<typeof useQueryClient>, id: string) {
 
 function DraftEditor({ p }: { p: Project }) {
   const qc = useQueryClient()
+  const extra = p as unknown as { project_type?: string; documentation_url?: string | null; video_url?: string | null }
   const [d, setD] = useState<Draft>({
     title: p.title,
     problem: p.problem ?? "",
@@ -362,11 +400,14 @@ function DraftEditor({ p }: { p: Project }) {
     repository_url: p.repository_url ?? "",
     live_url: p.live_url ?? "",
     technologies: p.technologies.join(", "),
+    project_type: extra.project_type ?? "software",
+    documentation_url: extra.documentation_url ?? "",
+    video_url: extra.video_url ?? "",
   })
   const [errors, setErrors] = useState<Partial<Record<keyof Draft, string>>>({})
   const save = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("projects").update(toRow(d)).eq("id", p.id)
+      const { error } = await edb.from("projects").update(toRow(d)).eq("id", p.id)
       if (error) throw new Error(explain(error))
     },
     onSuccess: () => refreshAll(qc, p.id),
