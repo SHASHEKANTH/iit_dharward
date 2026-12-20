@@ -2,7 +2,7 @@
 -- Runs inside one transaction and always rolls back by raising at the end.
 -- Run it in the SQL editor of hi-skill-dev or with execute_sql. Expected final message:
 --   ALL PASSED (rolled back): ...
--- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–13) — ALL PASSED, 8 stages.
+-- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–13 and 17) — ALL PASSED, 8 stages.
 
 do $test$
 declare

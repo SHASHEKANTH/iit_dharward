@@ -1,7 +1,7 @@
 -- HI Skill · test for migration 9 (task queue, extracted evidence, findings)
 -- One transaction, always rolled back by the final raise. Expected final message:
 --   ALL PASSED (rolled back): ...
--- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–13) — ALL PASSED, 7 stages.
+-- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–13, 17 and 18) — ALL PASSED, 7 stages.
 
 do $test$
 declare

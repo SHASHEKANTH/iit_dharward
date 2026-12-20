@@ -3,7 +3,7 @@
 --   ALL PASSED (rolled back): ...
 -- now() is fixed inside a transaction, so time passing is simulated by moving
 -- deadlines into the past as the table owner.
--- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–13) — ALL PASSED, 9 stages.
+-- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–13, 17, 18 and 19) — ALL PASSED, 9 stages.
 
 do $test$
 declare

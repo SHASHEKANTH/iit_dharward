@@ -5,6 +5,10 @@ It claims one task at a time from the database queue and runs it:
   repository if one is linked, and save passages with exact locations.
 * project_analysis: send those passages to the local AI model and save its
   validated, source-linked findings as provisional.
+* material_extract: read a student's study material page by page, and save
+  its text, topics and (for previous papers) numbered questions. No AI.
+* item_generation: draft a student's practice test from their own materials
+  with the local AI model. Every question must quote its source passage.
 
 Every few seconds it also submits assessment attempts whose time ran out while
 the student was offline. (Attempts are also closed whenever the student's
@@ -29,6 +33,8 @@ from app.analysis.extract import Chunk, Extracted, Ocr, extract_bytes
 from app.analysis.github import RepositoryError, read_repository
 from app.core.config import Settings, get_settings
 from app.core.supabase import Supabase, SupabaseError
+from app.materials import questions as question_ai
+from app.materials import read as materials
 
 log = logging.getLogger("hi_skill.worker")
 
@@ -37,6 +43,11 @@ MAX_CHUNKS = 400
 HEARTBEAT_SECONDS = 60
 AI_WAIT_SECONDS = 300
 EXPIRY_SECONDS = 15
+TASK_TYPES = ["evidence_extract", "project_analysis", "material_extract", "item_generation"]
+
+
+class Unreadable(Exception):
+    """The file can't be read, so retrying won't help. The message is shown to the student."""
 
 
 class Worker:
@@ -60,7 +71,7 @@ class Worker:
         """Claims and runs one task. Returns False when the queue is empty."""
         rows = await self.db.service_rpc(
             "worker_claim",
-            {"p_worker": self.name, "p_types": ["evidence_extract", "project_analysis"]},
+            {"p_worker": self.name, "p_types": TASK_TYPES},
         )
         if not rows:
             return False
@@ -68,6 +79,8 @@ class Worker:
         handlers: dict[str, Callable[[dict[str, Any]], Awaitable[None]]] = {
             "evidence_extract": self.extract,
             "project_analysis": self.analyse,
+            "material_extract": self.extract_material,
+            "item_generation": self.generate_test,
         }
         handler = handlers[task["type"]]
         beat = asyncio.create_task(self._heartbeat(task["id"]))
@@ -77,6 +90,8 @@ class Worker:
             await self._call(
                 "worker_defer", task["id"], p_reason=_ai_wait(str(e)), p_seconds=AI_WAIT_SECONDS
             )
+        except Unreadable as e:
+            await self._call("worker_fail", task["id"], p_error=str(e), p_retryable=False)
         except InvalidOutput as e:
             log.warning("Task %s: AI output rejected: %s", task["id"], e)
             await self._call(
@@ -261,6 +276,168 @@ class Worker:
         await self._progress(task["id"], "saving", 90)
         await self._call("worker_complete_analysis", task["id"], p_result=payload)
 
+    # --- material_extract -----------------------------------------------------
+
+    async def extract_material(self, task: dict[str, Any]) -> None:
+        rows = await self.db.service_select(
+            "study_materials",
+            {"id": f"eq.{task['subject_id']}", "select": "id,kind,file_name,storage_key,bytes"},
+        )
+        if not rows:
+            raise Unreadable("The material was deleted before it could be read.")
+        m = rows[0]
+        if int(m["bytes"]) > MAX_FILE_BYTES:
+            raise Unreadable("The file is larger than 25 MB.")
+        await self._progress(task["id"], "reading_file", 10, f"Reading {m['file_name']}")
+        try:
+            data = await self.db.service_download(
+                "study-materials", m["storage_key"], MAX_FILE_BYTES
+            )
+        except SupabaseError as e:
+            if e.status in (400, 404):
+                raise Unreadable(
+                    "The uploaded file wasn't found in storage. "
+                    "Delete this material and upload it again."
+                ) from e
+            raise
+        text = await asyncio.to_thread(materials.read_material, m["file_name"], data, self.ocr)
+        if not text.chunks and not text.pages_needing_ocr:
+            reason = "; ".join(text.skipped[:3]) or "the file is empty"
+            raise Unreadable(f"No text could be read: {reason}.")
+        await self._progress(task["id"], "finding_topics", 60)
+        if len(text.chunks) > materials.MAX_CHUNKS:
+            text.skipped.append(f"Only the first {materials.MAX_CHUNKS} passages were kept")
+            text.chunks = text.chunks[: materials.MAX_CHUNKS]
+        library = await self._skill_library()
+        share = materials.languages(text.chunks)
+        questions = materials.find_questions(text.chunks) if m["kind"] == "previous_paper" else []
+        await self._progress(task["id"], "saving", 90)
+        await self._call(
+            "worker_complete_material",
+            task["id"],
+            p_result={
+                "pages_total": text.pages_total,
+                "pages_read": text.pages_read,
+                "pages_needing_ocr": text.pages_needing_ocr,
+                "languages": share,
+                "needs_review": share.get("kannada", 0) + share.get("devanagari", 0)
+                >= materials.REVIEW_SHARE,
+                "ocr_available": self.ocr.available,
+                "topics": materials.find_topics(text.chunks, library),
+                "skipped": text.skipped[:50],
+                "questions": questions,
+                "chunks": [
+                    {
+                        "page": c.page,
+                        "line_start": c.line_start,
+                        "line_end": c.line_end,
+                        "method": c.method,
+                        "content": c.content,
+                    }
+                    for c in text.chunks
+                ],
+            },
+        )
+
+    # --- item_generation ------------------------------------------------------
+
+    async def generate_test(self, task: dict[str, Any]) -> None:
+        status = await self.ai.status()
+        if not status.available:
+            raise ProviderUnavailable(status.reason)
+        rows = await self.db.service_select(
+            "practice_tests",
+            {
+                "id": f"eq.{task['subject_id']}",
+                "select": "id,student_id,material_ids,topics,skill_ids,question_types,difficulty,"
+                "question_count,language,use_exam_questions",
+            },
+        )
+        if not rows:
+            raise Unreadable("The practice test was deleted before its questions were written.")
+        test = rows[0]
+        ids = ",".join(test["material_ids"])
+        titles = {
+            m["id"]: m["title"]
+            for m in await self.db.service_select(
+                "study_materials", {"id": f"in.({ids})", "select": "id,title"}
+            )
+        }
+        chunks = await self.db.service_select(
+            "material_chunks",
+            {
+                "material_id": f"in.({ids})",
+                "select": "id,material_id,page,line_start,line_end,content",
+                "order": "material_id,page,line_start",
+                "limit": "1000",
+            },
+        )
+        if not chunks:
+            raise Unreadable("The chosen materials have no readable text to write questions from.")
+        exams: list[question_ai.ExamQuestion] = []
+        if test["use_exam_questions"]:
+            exams = [
+                question_ai.ExamQuestion(e["id"], e["number"], e.get("page"), e["text"])
+                for e in await self.db.service_select(
+                    "material_questions",
+                    {
+                        "material_id": f"in.({ids})",
+                        "select": "id,number,page,text",
+                        "order": "material_id,position",
+                        "limit": str(question_ai.MAX_EXAM_QUESTIONS),
+                    },
+                )
+            ]
+        skills = await self.db.service_select(
+            "skills", {"id": f"in.({','.join(test['skill_ids'])})", "select": "id,name"}
+        )
+        earlier = await self.db.service_select(
+            "questions",
+            {"owner_id": f"eq.{test['student_id']}", "select": "prompt", "limit": "500"},
+        )
+        spec = question_ai.TestSpec(
+            count=int(test["question_count"]),
+            types=list(test["question_types"]),
+            difficulty=test["difficulty"],
+            language=test["language"],
+            topics=list(test["topics"]),
+            skills={s["name"]: s["id"] for s in skills},
+        )
+        passages = [
+            question_ai.Passage(
+                chunk_id=c["id"],
+                material_title=titles.get(c["material_id"], "Material"),
+                location=_location(c),
+                content=c["content"],
+            )
+            for c in chunks
+        ]
+        await self._progress(
+            task["id"],
+            "writing_questions",
+            10,
+            f"Writing {spec.count} questions from {len(passages)} passages",
+        )
+
+        async def progress(done: int) -> None:
+            percent = 10 + int(80 * done / spec.count)
+            await self._progress(task["id"], "writing_questions", percent)
+
+        result = await question_ai.generate_questions(
+            self.ai, spec, passages, exams, [e["prompt"] for e in earlier], progress
+        )
+        result.model_ref["digest"] = result.model_ref.get("digest") or status.digest
+        await self._progress(task["id"], "saving", 95)
+        await self._call(
+            "worker_complete_practice_test",
+            task["id"],
+            p_result={
+                "questions": result.questions,
+                "notes": result.notes,
+                "model_ref": result.model_ref,
+            },
+        )
+
     # --- shared -----------------------------------------------------------------
 
     async def _project(self, project_id: str) -> dict[str, Any]:
@@ -316,7 +493,7 @@ def _location(row: dict[str, Any]) -> str:
 
 
 def _ai_wait(reason: str) -> str:
-    return f"Waiting for the AI service: {reason} The analysis will start when it's available."
+    return f"Waiting for the AI service: {reason} It starts automatically when it's available."
 
 
 def _safe_error(e: Exception) -> str:

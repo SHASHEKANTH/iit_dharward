@@ -600,18 +600,24 @@ export type Database = {
       }
       recruiter_accounts: {
         Row: {
+          google_email: string | null
+          google_changed_at: string | null
           created_at: string
           created_by: string | null
           user_id: string
           username: string
         }
         Insert: {
+          google_email?: string | null
+          google_changed_at?: string | null
           created_at?: string
           created_by?: string | null
           user_id: string
           username: string
         }
         Update: {
+          google_email?: string | null
+          google_changed_at?: string | null
           created_at?: string
           created_by?: string | null
           user_id?: string
@@ -669,6 +675,413 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      study_materials: {
+        Row: {
+          bytes: number
+          course: string | null
+          created_at: string
+          exam_year: number | null
+          file_name: string
+          id: string
+          kind: string
+          processed_at: string | null
+          semester: number | null
+          skill_id: string | null
+          storage_key: string
+          student_id: string
+          subject: string | null
+          title: string
+          topic: string | null
+          updated_at: string
+        }
+        Insert: {
+          bytes: number
+          course?: string | null
+          created_at?: string
+          exam_year?: number | null
+          file_name: string
+          id?: string
+          kind: string
+          processed_at?: string | null
+          semester?: number | null
+          skill_id?: string | null
+          storage_key: string
+          student_id: string
+          subject?: string | null
+          title: string
+          topic?: string | null
+          updated_at?: string
+        }
+        Update: {
+          bytes?: number
+          course?: string | null
+          created_at?: string
+          exam_year?: number | null
+          file_name?: string
+          id?: string
+          kind?: string
+          processed_at?: string | null
+          semester?: number | null
+          skill_id?: string | null
+          storage_key?: string
+          student_id?: string
+          subject?: string | null
+          title?: string
+          topic?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "study_materials_skill_id_fkey"
+            columns: ["skill_id"]
+            isOneToOne: false
+            referencedRelation: "skills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      material_extractions: {
+        Row: {
+          chars: number
+          extracted_at: string
+          languages: Json
+          material_id: string
+          needs_review: boolean
+          ocr_available: boolean
+          pages_needing_ocr: number[]
+          pages_read: number
+          pages_total: number
+          skipped: Json
+          student_id: string
+          task_id: string | null
+          topics: Json
+        }
+        Insert: {
+          chars?: number
+          extracted_at?: string
+          languages?: Json
+          material_id: string
+          needs_review?: boolean
+          ocr_available?: boolean
+          pages_needing_ocr?: number[]
+          pages_read?: number
+          pages_total?: number
+          skipped?: Json
+          student_id: string
+          task_id?: string | null
+          topics?: Json
+        }
+        Update: {
+          chars?: number
+          extracted_at?: string
+          languages?: Json
+          material_id?: string
+          needs_review?: boolean
+          ocr_available?: boolean
+          pages_needing_ocr?: number[]
+          pages_read?: number
+          pages_total?: number
+          skipped?: Json
+          student_id?: string
+          task_id?: string | null
+          topics?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_extractions_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: true
+            referencedRelation: "study_materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      material_chunks: {
+        Row: {
+          content: string
+          id: string
+          line_end: number | null
+          line_start: number | null
+          material_id: string
+          method: string
+          page: number | null
+          student_id: string
+        }
+        Insert: {
+          content: string
+          id?: string
+          line_end?: number | null
+          line_start?: number | null
+          material_id: string
+          method: string
+          page?: number | null
+          student_id: string
+        }
+        Update: {
+          content?: string
+          id?: string
+          line_end?: number | null
+          line_start?: number | null
+          material_id?: string
+          method?: string
+          page?: number | null
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_chunks_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "study_materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      material_questions: {
+        Row: {
+          id: string
+          marks: number | null
+          material_id: string
+          needs_review: boolean
+          number: string
+          page: number | null
+          position: number
+          student_id: string
+          text: string
+        }
+        Insert: {
+          id?: string
+          marks?: number | null
+          material_id: string
+          needs_review?: boolean
+          number: string
+          page?: number | null
+          position: number
+          student_id: string
+          text: string
+        }
+        Update: {
+          id?: string
+          marks?: number | null
+          material_id?: string
+          needs_review?: boolean
+          number?: string
+          page?: number | null
+          position?: number
+          student_id?: string
+          text?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "material_questions_material_id_fkey"
+            columns: ["material_id"]
+            isOneToOne: false
+            referencedRelation: "study_materials"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      practice_tests: {
+        Row: {
+          id: string
+          student_id: string
+          title: string
+          subject: string | null
+          material_ids: string[]
+          topics: string[]
+          skill_ids: string[]
+          question_types: string[]
+          difficulty: string
+          question_count: number
+          duration_minutes: number
+          marks_per_question: number
+          language: string
+          show_answers: boolean
+          use_exam_questions: boolean
+          generated_count: number
+          notes: Json
+          model_ref: Json | null
+          generated_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          student_id: string
+          title: string
+          subject?: string | null
+          material_ids: string[]
+          topics?: string[]
+          skill_ids: string[]
+          question_types: string[]
+          difficulty: string
+          question_count: number
+          duration_minutes: number
+          marks_per_question?: number
+          language?: string
+          show_answers?: boolean
+          use_exam_questions?: boolean
+          generated_count?: number
+          notes?: Json
+          model_ref?: Json | null
+          generated_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          student_id?: string
+          title?: string
+          subject?: string | null
+          material_ids?: string[]
+          topics?: string[]
+          skill_ids?: string[]
+          question_types?: string[]
+          difficulty?: string
+          question_count?: number
+          duration_minutes?: number
+          marks_per_question?: number
+          language?: string
+          show_answers?: boolean
+          use_exam_questions?: boolean
+          generated_count?: number
+          notes?: Json
+          model_ref?: Json | null
+          generated_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      assessment_attempts: {
+        // Read-only here: attempts are created and changed only through functions.
+        Row: {
+          id: string
+          student_id: string
+          assessment_id: string | null
+          mode: string
+          status: string
+          title: string
+          language: string
+          duration_seconds: number | null
+          started_at: string | null
+          deadline_at: string | null
+          submitted_at: string | null
+          auto_submitted: boolean
+          show_answers: string
+          score: number | null
+          max_score: number | null
+          practice_test_id: string | null
+          created_at: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      career_roles: {
+        Row: {
+          created_at: string
+          description: string | null
+          id: string
+          name: string
+          origin: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name: string
+          origin?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          id?: string
+          name?: string
+          origin?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      role_skills: {
+        Row: {
+          created_at: string
+          criteria: string | null
+          importance: string
+          required_level: number
+          role_id: string
+          skill_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          criteria?: string | null
+          importance: string
+          required_level: number
+          role_id: string
+          skill_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          criteria?: string | null
+          importance?: string
+          required_level?: number
+          role_id?: string
+          skill_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_skills_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "career_roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "role_skills_skill_id_fkey"
+            columns: ["skill_id"]
+            isOneToOne: false
+            referencedRelation: "skills"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      student_goal_skills: {
+        Row: {
+          created_at: string
+          skill_id: string
+          student_id: string
+        }
+        Insert: {
+          created_at?: string
+          skill_id: string
+          student_id: string
+        }
+        Update: {
+          created_at?: string
+          skill_id?: string
+          student_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_goal_skills_skill_id_fkey"
+            columns: ["skill_id"]
+            isOneToOne: false
+            referencedRelation: "skills"
             referencedColumns: ["id"]
           },
         ]
@@ -752,12 +1165,14 @@ export type Database = {
           category: string
           code: string | null
           created_at: string
+          description: string | null
           id: string
           name: string
           status: string
         }
         Insert: {
           category: string
+          description?: string | null
           code?: string | null
           created_at?: string
           id?: string
@@ -766,6 +1181,7 @@ export type Database = {
         }
         Update: {
           category?: string
+          description?: string | null
           code?: string | null
           created_at?: string
           id?: string
@@ -796,6 +1212,9 @@ export type Database = {
           location: string | null
           preferred_language: string
           target_role: string | null
+          target_role_id: string | null
+          education_level: string | null
+          interests: string[]
           updated_at: string
           user_id: string
         }
@@ -820,6 +1239,9 @@ export type Database = {
           location?: string | null
           preferred_language?: string
           target_role?: string | null
+          target_role_id?: string | null
+          education_level?: string | null
+          interests?: string[]
           updated_at?: string
           user_id: string
         }
@@ -844,6 +1266,9 @@ export type Database = {
           location?: string | null
           preferred_language?: string
           target_role?: string | null
+          target_role_id?: string | null
+          education_level?: string | null
+          interests?: string[]
           updated_at?: string
           user_id?: string
         }
@@ -853,6 +1278,13 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: true
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_profiles_target_role_id_fkey"
+            columns: ["target_role_id"]
+            isOneToOne: false
+            referencedRelation: "career_roles"
             referencedColumns: ["id"]
           },
         ]
@@ -961,6 +1393,8 @@ export type Database = {
           claimed_at: string
           claimed_level: number
           evidence_level: number | null
+          assessed_level: number | null
+          assessed_at: string | null
           skill_id: string
           state_labels: string[]
           student_id: string
@@ -1076,6 +1510,30 @@ export type Database = {
       }
     }
     Functions: {
+      student_assessment_catalog: { Args: never; Returns: Json }
+      retry_material_processing: { Args: { p_material: string }; Returns: string }
+      start_practice_test: { Args: { p_test: string }; Returns: string }
+      practice_test_review: { Args: { p_test: string }; Returns: Json }
+      retry_practice_test: { Args: { p_test: string }; Returns: string }
+      delete_practice_test: { Args: { p_test: string }; Returns: undefined }
+      attempt_review: { Args: { p_attempt: string }; Returns: Json }
+      start_graded_attempt: { Args: {p_assessment:string; p_language:string}; Returns:string }
+      attempt_state: { Args:{p_attempt:string}; Returns:Json }
+      save_answer: { Args:{p_attempt:string;p_question:string;p_response:Json;p_flagged:boolean}; Returns:Json }
+      submit_attempt: { Args:{p_attempt:string}; Returns:Json }
+      publish_generated_exam: { Args:{p_exam:string}; Returns:undefined }
+      recruiter_google_status: { Args: never; Returns: string }
+      register_employer_company: {
+        Args: {
+          p_company: string
+          p_full_name: string
+          p_job_title?: string | null
+          p_website?: string | null
+          p_location?: string | null
+          p_description?: string | null
+        }
+        Returns: string
+      }
       admin_log: {
         Args: { p_action: string; p_reason?: string; p_subject_id: string; p_subject_type: string }
         Returns: number

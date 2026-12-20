@@ -4,13 +4,13 @@ Everything else administrators do (verifying companies, reading the audit log,
 answering support) goes straight to the database under RLS.
 """
 
+import logging
 import re
 import secrets
-import string
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.core.config import get_settings
@@ -23,18 +23,37 @@ SupabaseDep = Annotated[Supabase, Depends(get_supabase)]
 USERNAME = re.compile(r"^[a-z0-9][a-z0-9._-]{2,39}$")
 
 
-def one_time_password(length: int = 16) -> str:
-    """Random password with every character class, from the OS random source."""
-    alphabet = string.ascii_letters + string.digits + "-_.!@#"
-    while True:
-        value = "".join(secrets.choice(alphabet) for _ in range(length))
-        if (
-            any(c.islower() for c in value)
-            and any(c.isupper() for c in value)
-            and any(c.isdigit() for c in value)
-            and any(c in "-_.!@#" for c in value)
-        ):
-            return value
+logger = logging.getLogger(__name__)
+
+
+def recruiter_email(username: str) -> str:
+    return f"{username.strip().lower()}@{get_settings().recruiter_email_domain.strip().lower()}"
+
+
+def _matches_recruiter(user: dict[str, Any], user_id: str, email: str) -> bool:
+    return (
+        user.get("id") == user_id
+        and user.get("email") == email
+        and (user.get("app_metadata") or {}).get("role") == "recruiter"
+        and bool(user.get("email_confirmed_at"))
+    )
+
+
+async def _setup_code(supabase: Supabase, user_id: str, email: str) -> str:
+    # Only release a recovery credential for this exact recruiter identity.
+    try:
+        link = await supabase.auth_admin_recovery(email)
+    except SupabaseError as exc:
+        logger.warning("recruiter recovery failed status=%s", exc.status)
+        raise HTTPException(502, "Account exists. Retry reset from Recruiter accounts.") from None
+    if (
+        not _matches_recruiter(link, user_id, email)
+        or link.get("verification_type") != "recovery"
+        or not link.get("email_otp")
+    ):
+        logger.warning("recruiter recovery identity check failed")
+        raise HTTPException(409, "Recruiter identity could not be verified. Contact support.")
+    return str(link["email_otp"])
 
 
 class NewRecruiter(BaseModel):
@@ -60,11 +79,11 @@ class NewRecruiter(BaseModel):
 class RecruiterCreated(BaseModel):
     user_id: str
     username: str
-    one_time_password: str
+    setup_code: str
 
 
 class PasswordReset(BaseModel):
-    one_time_password: str
+    setup_code: str
 
 
 class StatusChange(BaseModel):
@@ -74,16 +93,18 @@ class StatusChange(BaseModel):
 
 def _fail(exc: SupabaseError, fallback: str) -> HTTPException:
     code = exc.status if exc.status in (400, 403, 404, 409, 422) else 502
+    logger.warning("admin account operation failed status=%s", exc.status)
     message = exc.message
     if "duplicate" in message.lower() or "already" in message.lower():
-        code, message = 409, "That username is already taken"
-    return HTTPException(code, message or fallback)
+        return HTTPException(409, "That username is already taken")
+    return HTTPException(code, fallback)
 
 
 @router.post("/recruiters", status_code=status.HTTP_201_CREATED)
 async def create_recruiter(
-    body: NewRecruiter, admin: AdminPrincipal, supabase: SupabaseDep
+    body: NewRecruiter, response: Response, admin: AdminPrincipal, supabase: SupabaseDep
 ) -> RecruiterCreated:
+    response.headers["Cache-Control"] = "no-store"
     # The company must exist and be visible to this administrator.
     try:
         company = await supabase.rest_as(
@@ -96,19 +117,21 @@ async def create_recruiter(
         raise _fail(exc, "Could not read the company") from exc
     if not company:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Company not found")
-    if company[0]["status"] == "suspended":
-        raise HTTPException(status.HTTP_409_CONFLICT, "This company is suspended")
+    if company[0]["status"] != "verified":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Recruiter accounts can only be created for verified companies",
+        )
 
-    password = one_time_password()
-    email = f"{body.username}@{get_settings().recruiter_email_domain}"
+    email = recruiter_email(body.username)
     try:
         user = await supabase.auth_admin_create_user(
             {
                 "email": email,
-                "password": password,
+                "password": secrets.token_urlsafe(32) + "aA1!",
                 "email_confirm": True,
                 "app_metadata": {"role": "recruiter"},
-                "user_metadata": {"display_name": body.full_name, "password_set": False},
+                "user_metadata": {"display_name": body.full_name},
             }
         )
     except SupabaseError as exc:
@@ -116,6 +139,9 @@ async def create_recruiter(
 
     user_id = str(user["id"])
     try:
+        if not _matches_recruiter(user, user_id, email):
+            logger.warning("recruiter creation identity check failed")
+            raise SupabaseError(502, "Invalid Auth identity")
         # Written as the administrator so the audit log records who did it.
         await supabase.rest_as(
             admin.token,
@@ -139,30 +165,35 @@ async def create_recruiter(
         await supabase.auth_admin_delete_user(user_id)
         raise _fail(exc, "Could not save the recruiter") from exc
 
-    return RecruiterCreated(user_id=user_id, username=body.username, one_time_password=password)
-
-
-async def _recruiter_or_404(supabase: Supabase, admin: AdminPrincipal, user_id: UUID) -> None:
-    rows = await supabase.rest_as(
-        admin.token,
-        "GET",
-        "recruiter_accounts",
-        params={"user_id": f"eq.{user_id}", "select": "user_id"},
-    )
-    if not rows:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Recruiter not found")
+    code = await _setup_code(supabase, user_id, email)
+    return RecruiterCreated(user_id=user_id, username=body.username, setup_code=code)
 
 
 @router.post("/recruiters/{user_id}/reset-password")
 async def reset_recruiter_password(
-    user_id: UUID, admin: AdminPrincipal, supabase: SupabaseDep
+    user_id: UUID, response: Response, admin: AdminPrincipal, supabase: SupabaseDep
 ) -> PasswordReset:
+    response.headers["Cache-Control"] = "no-store"
     try:
-        await _recruiter_or_404(supabase, admin, user_id)
-        password = one_time_password()
-        await supabase.auth_admin_update_user(
-            str(user_id), {"password": password, "user_metadata": {"password_set": False}}
+        rows = await supabase.rest_as(
+            admin.token,
+            "GET",
+            "recruiter_accounts",
+            params={
+                "user_id": f"eq.{user_id}",
+                "select": "username,users!recruiter_accounts_user_id_fkey(status,role)",
+            },
         )
+        if not rows:
+            raise HTTPException(404, "Recruiter not found")
+        if rows[0]["users"] != {"status": "active", "role": "recruiter"}:
+            raise HTTPException(409, "An active recruiter account is required")
+        email = recruiter_email(rows[0]["username"])
+        user = await supabase.auth_admin_get_user(str(user_id))
+        if not _matches_recruiter(user, str(user_id), email):
+            logger.warning("recruiter reset identity check failed")
+            raise HTTPException(409, "Recruiter identity could not be verified. Contact support.")
+        code = await _setup_code(supabase, str(user_id), email)
         await supabase.rest_as(
             admin.token,
             "POST",
@@ -175,7 +206,7 @@ async def reset_recruiter_password(
         )
     except SupabaseError as exc:
         raise _fail(exc, "Could not reset the password") from exc
-    return PasswordReset(one_time_password=password)
+    return PasswordReset(setup_code=code)
 
 
 @router.post("/users/{user_id}/status", status_code=status.HTTP_204_NO_CONTENT)

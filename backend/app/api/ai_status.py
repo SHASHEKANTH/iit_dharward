@@ -32,6 +32,6 @@ async def ai_status() -> AIStatus:
         provider=status.provider,
         model=status.model,
         available=status.available,
-        reason=status.reason,
+        reason="" if status.available else "AI analysis temporarily unavailable.",
         ocr_available=Ocr(settings.tesseract_cmd, settings.ocr_languages).available,
     )

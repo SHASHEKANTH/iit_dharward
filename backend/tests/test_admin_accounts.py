@@ -13,7 +13,6 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from app.api.admin_accounts import one_time_password
 from app.core.config import Settings, get_settings
 from app.core.supabase import Supabase, get_supabase
 from app.main import create_app
@@ -31,7 +30,17 @@ def token(sub: str, aal: str = "aal2") -> str:
     return f"{part({'alg': 'none'})}.{part({'sub': sub, 'aal': aal})}.sig"
 
 
+RECRUITER_ID = "00000000-0000-0000-0000-0000000000b1"
+EMAIL = "priya.hr@recruiters.hiskill.invalid"
+
+
 class FakeSupabase:
+    duplicate = False
+    recovery_role = "recruiter"
+    recovery_id = RECRUITER_ID
+    account_status = "active"
+    creation_role = "recruiter"
+
     def __init__(self, role: str = "admin", company_status: str = "verified") -> None:
         self.role = role
         self.company_status = company_status
@@ -50,15 +59,57 @@ class FakeSupabase:
         if path == "/rest/v1/companies":
             return httpx.Response(200, json=[{"id": COMPANY_ID, "status": self.company_status}])
         if path == "/auth/v1/admin/users" and request.method == "POST":
-            return httpx.Response(200, json={"id": "00000000-0000-0000-0000-0000000000b1"})
+            if self.duplicate:
+                return httpx.Response(422, json={"msg": "Email already exists"})
+            return httpx.Response(
+                200,
+                json={
+                    "id": RECRUITER_ID,
+                    "email": EMAIL,
+                    "app_metadata": {"role": self.creation_role},
+                    "email_confirmed_at": "2026-12-20T01:00:00Z",
+                },
+            )
+        if path == "/auth/v1/admin/generate_link":
+            assert body == {"type": "recovery", "email": EMAIL}
+            assert key == SECRET
+            return httpx.Response(
+                200,
+                json={
+                    "id": self.recovery_id,
+                    "email": EMAIL,
+                    "app_metadata": {"role": self.recovery_role},
+                    "verification_type": "recovery",
+                    "email_confirmed_at": "2026-12-20T01:00:00Z",
+                    "email_otp": "mock-code",
+                },
+            )
         if path == "/rest/v1/recruiter_profiles":
             if self.fail_profile_insert:
                 return httpx.Response(400, json={"message": "violates check constraint"})
             return httpx.Response(201, json=[body])
         if path == "/rest/v1/recruiter_accounts":
             if request.method == "GET":
-                return httpx.Response(200, json=[{"user_id": "x"}])
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "username": "priya.hr",
+                            "users": {"status": self.account_status, "role": "recruiter"},
+                        }
+                    ],
+                )
             return httpx.Response(201, json=[body])
+        if path == f"/auth/v1/admin/users/{RECRUITER_ID}" and request.method == "GET":
+            return httpx.Response(
+                200,
+                json={
+                    "id": RECRUITER_ID,
+                    "email": EMAIL,
+                    "app_metadata": {"role": self.creation_role},
+                    "email_confirmed_at": "2026-12-20T01:00:00Z",
+                },
+            )
         if path.startswith("/auth/v1/admin/users/"):
             return httpx.Response(200, json={})
         if path.startswith("/rest/v1/rpc/"):
@@ -140,7 +191,7 @@ async def test_admin_without_authenticator_code_is_refused(
 
 
 @pytest.mark.anyio
-async def test_creates_recruiter_and_returns_one_time_password(
+async def test_creates_recruiter_and_returns_only_setup_code(
     make_client: Callable[[FakeSupabase], httpx.AsyncClient],
 ) -> None:
     fake = FakeSupabase()
@@ -153,12 +204,15 @@ async def test_creates_recruiter_and_returns_one_time_password(
     assert response.status_code == 201, response.text
     data = response.json()
     assert data["username"] == "priya.hr"
-    assert len(data["one_time_password"]) == 16
+    assert data == {"user_id": RECRUITER_ID, "username": "priya.hr", "setup_code": "mock-code"}
+    assert response.headers["cache-control"] == "no-store"
 
     create = next(c for c in fake.calls if c[1] == "/auth/v1/admin/users")
     assert create[3] == SECRET  # only the Auth admin call uses the secret key
     assert create[2] is not None
     assert create[2]["email"] == "priya.hr@recruiters.hiskill.invalid"
+    assert create[2]["email_confirm"] is True
+    assert create[2]["password"] not in response.text
     assert create[2]["app_metadata"] == {"role": "recruiter"}
     rest_keys = {c[3] for c in fake.calls if c[1].startswith("/rest/v1/")}
     assert rest_keys == {PUBLISHABLE}  # table writes run as the admin, under RLS
@@ -238,9 +292,63 @@ async def test_cannot_suspend_yourself(
     assert response.status_code == 400
 
 
-def test_one_time_passwords_are_strong_and_unique() -> None:
-    values = {one_time_password() for _ in range(200)}
-    assert len(values) == 200
-    for value in values:
-        assert len(value) == 16
-        assert any(c.isupper() for c in value) and any(c.isdigit() for c in value)
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "case,expected",
+    [
+        ("duplicate", 409),
+        ("wrong_role", 502),
+        ("recruiter_as_admin", 403),
+    ],
+)
+async def test_rejects_invalid_creation(
+    make_client: Callable[[FakeSupabase], httpx.AsyncClient], case: str, expected: int
+) -> None:
+    fake = FakeSupabase(role="recruiter" if case == "recruiter_as_admin" else "admin")
+    fake.duplicate = case == "duplicate"
+    if case == "wrong_role":
+        fake.creation_role = "student"
+    async with make_client(fake) as client:
+        response = await client.post(
+            "/api/v1/admin/recruiters",
+            json=NEW,
+            headers={"Authorization": f"Bearer {token(ADMIN_ID)}"},
+        )
+    assert response.status_code == expected
+    assert not any(path.endswith("generate_link") for _, path, _, _ in fake.calls)
+    if case != "wrong_role":
+        assert not any(method == "DELETE" for method, *_ in fake.calls)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "case", ["success", "suspended", "other_id", "other_role", "wrong_account"]
+)
+async def test_recruiter_reset(
+    make_client: Callable[[FakeSupabase], httpx.AsyncClient], case: str
+) -> None:
+    fake = FakeSupabase()
+    if case == "suspended":
+        fake.account_status = "suspended"
+    if case == "wrong_account":
+        fake.creation_role = "student"
+    if case == "other_id":
+        fake.recovery_id = ADMIN_ID
+    if case == "other_role":
+        fake.recovery_role = "admin"
+    async with make_client(fake) as client:
+        response = await client.post(
+            f"/api/v1/admin/recruiters/{RECRUITER_ID}/reset-password",
+            headers={"Authorization": f"Bearer {token(ADMIN_ID)}"},
+        )
+    assert not any(method == "PUT" for method, *_ in fake.calls)
+    if case in ("wrong_account", "suspended"):
+        assert not any(path.endswith("generate_link") for _, path, _, _ in fake.calls)
+    if case == "success":
+        assert response.status_code == 200
+        assert response.json() == {"setup_code": "mock-code"}
+        assert response.headers["cache-control"] == "no-store"
+        assert any(path.endswith("/admin_log") for _, path, _, _ in fake.calls)
+    else:
+        assert response.status_code == 409
+        assert "mock-code" not in response.text

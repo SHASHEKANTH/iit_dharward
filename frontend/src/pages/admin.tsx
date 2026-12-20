@@ -1,6 +1,7 @@
+import { ClipboardList } from "lucide-react"
 import { useState, type FormEvent } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, Copy, House, Inbox, ScrollText, UserRoundCog } from "lucide-react"
+import { Building2, Copy, House, Inbox, Route, ScrollText, UserRoundCog } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -31,6 +32,8 @@ import {
 
 export const adminNav: NavItem[] = [
   { to: "/admin", label: "Overview", icon: House, end: true },
+  { to: "/admin/assessments", label: "Assessments", icon: ClipboardList },
+  { to: "/admin/roles", label: "Career roles", icon: Route },
   { to: "/admin/companies", label: "Companies", icon: Building2 },
   { to: "/admin/recruiters", label: "Recruiters", icon: UserRoundCog },
   { to: "/admin/support", label: "Support inbox", icon: Inbox },
@@ -246,6 +249,7 @@ function AddCompany({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
 /* ------------------------------------------------------------- recruiters */
 
 type RecruiterRow = {
+  google_email: string | null
   user_id: string
   username: string
   created_at: string
@@ -258,7 +262,8 @@ type RecruiterRow = {
 export function AdminRecruiters() {
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
-  const [secret, setSecret] = useState<{ username: string; password: string; reset: boolean } | null>(null)
+  const [secret, setSecret] = useState<{ username: string; code: string; reset: boolean } | null>(null)
+  const [editingGoogle, setEditingGoogle] = useState<RecruiterRow | null>(null)
   const [suspending, setSuspending] = useState<RecruiterRow | null>(null)
 
   const recruiters = useQuery({
@@ -267,7 +272,7 @@ export function AdminRecruiters() {
       const [accounts, profiles] = await Promise.all([
         supabase
           .from("recruiter_accounts")
-          .select("user_id, username, created_at, users!recruiter_accounts_user_id_fkey(status)")
+          .select("user_id, username, google_email, created_at, users!recruiter_accounts_user_id_fkey(status)")
           .order("created_at", { ascending: false }),
         supabase.from("recruiter_profiles").select("user_id, full_name, job_title, companies(name)"),
       ])
@@ -279,6 +284,7 @@ export function AdminRecruiters() {
         return {
           user_id: a.user_id,
           username: a.username,
+          google_email: a.google_email,
           created_at: a.created_at,
           status: a.users?.status,
           full_name: p?.full_name,
@@ -290,9 +296,13 @@ export function AdminRecruiters() {
   })
 
   const reset = useMutation({
+    gcTime: 0,
     mutationFn: (row: RecruiterRow) =>
-      api<{ one_time_password: string }>(`/admin/recruiters/${row.user_id}/reset-password`, { method: "POST" }),
-    onSuccess: (data, row) => setSecret({ username: row.username, password: data.one_time_password, reset: true }),
+      api<{ setup_code: string }>(`/admin/recruiters/${row.user_id}/reset-password`, { method: "POST" }),
+    onSuccess: (data, row) => {
+      setSecret({ username: row.username, code: data.setup_code, reset: true })
+      reset.reset()
+    },
   })
   const reactivate = useMutation({
     mutationFn: (row: RecruiterRow) =>
@@ -308,7 +318,7 @@ export function AdminRecruiters() {
     <>
       <PageHead
         title="Recruiter accounts"
-        intro="Create accounts for staff of verified companies. The one-time password is shown once; the recruiter replaces it at first sign-in."
+        intro="Create accounts for staff of verified companies. Give each recruiter a single-use code to choose their own password."
         actions={<Button onClick={() => setCreating(true)}>Create recruiter</Button>}
       />
       {actionError && <Notice tone="error">{actionError.message}</Notice>}
@@ -339,6 +349,7 @@ export function AdminRecruiters() {
                   <td>
                     <span className="table-title">{r.full_name}</span>
                     <p className="muted small mono">{r.username}</p>
+                    {r.google_email && <p className="muted small">{r.google_email}</p>}
                   </td>
                   <td data-label="Company">
                     {r.company}
@@ -349,7 +360,10 @@ export function AdminRecruiters() {
                   </td>
                   <td>
                     <div className="row" style={{ justifyContent: "flex-end", ...gap(8) }}>
-                      <Button size="sm" variant="outline" disabled={reset.isPending} onClick={() => window.confirm(`Reset the password for ${r.username}? Their current password stops working.`) && reset.mutate(r)}>
+                      <Button size="sm" variant="outline" onClick={() => setEditingGoogle(r)}>
+                        Google email
+                      </Button>
+                      <Button size="sm" variant="outline" disabled={reset.isPending} onClick={() => window.confirm(`Issue a single-use code for ${r.username}? Their password stays valid until replaced.`) && reset.mutate(r)}>
                         Reset password
                       </Button>
                       {r.status === "active" ? (
@@ -369,40 +383,83 @@ export function AdminRecruiters() {
           </table>
         )}
       </section>
+      {editingGoogle && <GoogleApproval row={editingGoogle} close={() => setEditingGoogle(null)} />}
       <CreateRecruiter
         open={creating}
         onOpenChange={setCreating}
-        onCreated={(username, password) => setSecret({ username, password, reset: false })}
+        onCreated={(username, code) => setSecret({ username, code, reset: false })}
       />
       <SuspendDialog row={suspending} onClose={() => setSuspending(null)} />
       <Dialog open={Boolean(secret)} onOpenChange={(v) => !v && setSecret(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{secret?.reset ? "New one-time password" : "Recruiter account created"}</DialogTitle>
+            <DialogTitle>{secret?.reset ? "New recovery code" : "Recruiter account created"}</DialogTitle>
             <DialogDescription>
-              Give these to the recruiter through a channel you trust. The password is shown only now and must be changed at first sign-in.
+              Verify the recipient and send these details privately. The code expires and grants access to this account. It can only be used once.
             </DialogDescription>
           </DialogHeader>
           <dl className="facts">
             <dt>Username</dt>
             <dd className="mono">{secret?.username}</dd>
-            <dt>Password</dt>
+            <dt>Setup or reset code</dt>
             <dd>
-              <code className="secret">{secret?.password}</code>
+              <code className="secret">{secret?.code}</code>
             </dd>
           </dl>
           <div className="row">
             <Button
               variant="outline"
-              onClick={() => navigator.clipboard?.writeText(`Username: ${secret?.username}\nOne-time password: ${secret?.password}\nSign in: ${window.location.origin}/recruiter/sign-in`)}
+              onClick={() => navigator.clipboard?.writeText(`Username: ${secret?.username}\nSingle-use code: ${secret?.code}\nChoose a password: ${window.location.origin}/recruiter/sign-in?setup=1`)}
             >
-              <Copy aria-hidden /> Copy sign-in details
+              <Copy aria-hidden /> Copy setup details
             </Button>
             <Button onClick={() => setSecret(null)}>Done</Button>
           </div>
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+function GoogleApproval({ row, close }: { row: RecruiterRow; close: () => void }) {
+  const cache = useQueryClient()
+  const save = useMutation({
+    mutationFn: async (email: string | null) => {
+      const { error } = await supabase.from("recruiter_accounts")
+        .update({ google_email: email }).eq("user_id", row.user_id).select("user_id").single()
+      if (error) throw new Error(error.code === "23505"
+        ? "That email is already associated with another account."
+        : "Could not update Google access. Check your email entry and admin session.")
+    },
+    onSuccess: () => {
+      void cache.invalidateQueries({ queryKey: ["admin-recruiters"] })
+      close()
+    },
+  })
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) close() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Google access for {row.username}</DialogTitle>
+          <DialogDescription>Verify ownership before approving. The recruiter connects this address from Overview after signing in with their password.</DialogDescription>
+        </DialogHeader>
+        <form className="form" onSubmit={(event) => {
+          event.preventDefault()
+          save.mutate(String(new FormData(event.currentTarget).get("email")).trim().toLowerCase())
+        }}>
+          <TextField label="Approved Google email" type="email" name="email" autoComplete="off"
+            required maxLength={254} defaultValue={row.google_email ?? ""} />
+          {save.error && <Notice tone="error">{save.error.message}</Notice>}
+          <div className="row">
+            <Submit pending={save.isPending}>Save approval</Submit>
+            {row.google_email && <Button type="button" variant="outline" disabled={save.isPending}
+              onClick={() => { if (window.confirm("Revoke Google access for this recruiter?")) save.mutate(null) }}>
+              Revoke access
+            </Button>}
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -413,7 +470,7 @@ function CreateRecruiter({
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
-  onCreated: (username: string, password: string) => void
+  onCreated: (username: string, code: string) => void
 }) {
   const queryClient = useQueryClient()
   const companies = useQuery({
@@ -425,10 +482,11 @@ function CreateRecruiter({
       return data
     },
   })
-  const usable = (companies.data ?? []).filter((c) => c.status !== "suspended")
+  const usable = (companies.data ?? []).filter((c) => c.status === "verified")
   const create = useMutation({
+    gcTime: 0,
     mutationFn: (form: FormData) =>
-      api<{ username: string; one_time_password: string }>("/admin/recruiters", {
+      api<{ username: string; setup_code: string }>("/admin/recruiters", {
         method: "POST",
         body: JSON.stringify({
           username: String(form.get("username")).trim().toLowerCase(),
@@ -440,7 +498,8 @@ function CreateRecruiter({
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["admin-recruiters"] })
       onOpenChange(false)
-      onCreated(data.username, data.one_time_password)
+      onCreated(data.username, data.setup_code)
+      create.reset()
     },
   })
   return (

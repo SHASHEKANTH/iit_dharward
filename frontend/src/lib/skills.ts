@@ -90,7 +90,7 @@ export function useEvidence() {
       const [claims, projects, links, files, documents] = await Promise.all([
         supabase
           .from("student_skills")
-          .select("student_id, skill_id, claimed_level, claimed_at, evidence_level, state_labels, years_experience, experience_note, updated_at, skills(name, category)")
+          .select("student_id, skill_id, claimed_level, claimed_at, evidence_level, assessed_level, state_labels, years_experience, experience_note, updated_at, skills(name, category)")
           .order("claimed_at"),
         supabase
           .from("projects")

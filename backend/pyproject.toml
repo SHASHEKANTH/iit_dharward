@@ -47,5 +47,5 @@ plugins = ["pydantic.mypy"]
 
 # PyMuPDF ships partial type hints.
 [[tool.mypy.overrides]]
-module = ["app.analysis.extract"]
+module = ["app.analysis.extract", "app.materials.read"]
 disallow_untyped_calls = false

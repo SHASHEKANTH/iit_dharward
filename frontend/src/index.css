@@ -2023,3 +2023,102 @@ a.table-title:hover {
 .finding-from {
   color: var(--graphite);
 }
+
+/* Small remove button inside a chip (skills to develop). */
+.chip-remove {
+  margin-left: 2px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.chip-remove:hover {
+  background: var(--tint);
+}
+.chip-remove:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 1px;
+}
+/* A form field whose label is only for screen readers (used in table cells). */
+.sr-label .field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+ul.chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Skill profile */
+.role-summary {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.rules {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 1.1rem;
+  max-width: 72ch;
+}
+.table.compact td,
+.table.compact th {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* Study materials */
+.material {
+  border-bottom: 1px solid var(--rule);
+  padding: 14px 0;
+}
+.material:first-child {
+  padding-top: 0;
+}
+.material:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.material > .list-item {
+  padding: 0;
+  border: 0;
+}
+.material-details {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0 32px;
+  max-width: 90ch;
+}
+.material-details h3 {
+  margin: 6px 0 0;
+  font-size: 0.95rem;
+}
+.question-text {
+  white-space: pre-line;
+}
+
+/* Practice tests */
+.review-list {
+  padding-left: 1.25rem;
+  gap: 18px;
+}
+.review-list > li {
+  display: grid;
+  gap: 6px;
+}
+.source-quote {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--rule);
+}

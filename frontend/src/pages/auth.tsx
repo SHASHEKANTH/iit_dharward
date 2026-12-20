@@ -1,7 +1,12 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react"
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router"
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router"
 import { Button } from "@/components/ui/button"
-import { explain, recruiterEmail, supabase } from "@/lib/supabase"
+import { ensureGoogleEnabled, explain, RECRUITER_EMAIL_DOMAIN, recruiterExchange, supabase } from "@/lib/supabase"
+import { finishGoogle, GoogleDisabled, googleMessage, startGoogle } from "@/lib/recruiterGoogle"
+import {
+  authenticateRecruiter, changeRecruiterPassword, checkRecruiterLogin, recruiterDestination, recruiterLoginEmail,
+  signUpEmployer,
+} from "@/lib/recruiterAuth"
 import { homeFor, useAuth, type Role } from "@/lib/auth"
 import { gap, Logo, Notice, Submit, TextField, useTitle } from "@/ui"
 
@@ -255,9 +260,9 @@ export function ForgotPassword() {
   )
 }
 
-/** Used after a reset email, and by recruiters replacing a one-time password. */
+/** Used after a reset email, and for recruiter setup and password changes. */
 export function NewPassword({ firstTime = false }: { firstTime?: boolean }) {
-  const { session, ready, role } = useAuth()
+  const { session, ready, role, signOut } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
@@ -269,6 +274,17 @@ export function NewPassword({ firstTime = false }: { firstTime?: boolean }) {
     if (password !== String(form.get("confirm"))) return setError("The two passwords don't match.")
     setPending(true)
     setError("")
+    if (role === "recruiter") {
+      try {
+        await changeRecruiterPassword(supabase.auth, password)
+        navigate("/recruiter/sign-in", { replace: true, state: { passwordSaved: true } })
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Please sign in again.")
+      } finally {
+        setPending(false)
+      }
+      return
+    }
     const { error } = await supabase.auth.updateUser({ password, data: { password_set: true } })
     setPending(false)
     if (error) return setError(explain(error))
@@ -289,7 +305,7 @@ export function NewPassword({ firstTime = false }: { firstTime?: boolean }) {
       title={firstTime ? "Choose your own password" : "Choose a new password"}
       intro={
         firstTime
-          ? "Your account was created with a one-time password. Replace it before you continue."
+          ? "Choose a private password. You will sign in again after saving."
           : undefined
       }
     >
@@ -300,9 +316,9 @@ export function NewPassword({ firstTime = false }: { firstTime?: boolean }) {
           name="password"
           type="password"
           autoComplete="new-password"
-          minLength={firstTime ? 12 : 8}
+          minLength={role === "recruiter" ? 12 : 8}
           required
-          hint={firstTime ? "At least 12 characters." : "At least 8 characters."}
+          hint={role === "recruiter" ? "At least 12 characters." : "At least 8 characters."}
         />
         <TextField
           label="Confirm new password"
@@ -315,6 +331,11 @@ export function NewPassword({ firstTime = false }: { firstTime?: boolean }) {
           Save password
         </Submit>
       </form>
+      {role === "recruiter" && (
+        <Button variant="ghost" disabled={pending} onClick={() => void signOut()}>
+          Sign out
+        </Button>
+      )}
     </AuthFrame>
   )
 }
@@ -331,6 +352,9 @@ export function AuthCallback() {
         </Button>
       </AuthFrame>
     )
+  // An employer's confirmation link signs in without a password; the company
+  // dashboard needs a password sign-in, so send them there.
+  if (ready && session && role === "recruiter") return <EmployerConfirmed />
   if (ready && session && role) return <Navigate to={homeFor(role)} replace />
   if (ready && !session && !params.get("code"))
     return (
@@ -345,54 +369,218 @@ export function AuthCallback() {
 
 /* -------------------------------------------------------------- recruiter */
 
-export function RecruiterSignIn() {
-  const { session, role } = useAuth()
+function EmployerConfirmed() {
   const navigate = useNavigate()
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    void supabase.auth.signOut({ scope: "local" }).then(() =>
+      navigate("/recruiter/sign-in", { replace: true, state: { emailConfirmed: true } }),
+    )
+  }, [navigate])
+  return <div className="splash">Email confirmed. Opening employer sign-in…</div>
+}
+
+export function EmployerRegister() {
+  const { session, role } = useAuth()
   const [error, setError] = useState("")
   const [pending, setPending] = useState(false)
-  if (session && role === "recruiter" && !pending) return <Navigate to="/recruiter" replace />
+  const [done, setDone] = useState<{ email: string; confirm: boolean } | null>(null)
+  if (session && role && !pending) return <Navigate to={homeFor(role)} replace />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const username = String(form.get("username")).trim().toLowerCase()
-    if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username))
-      return setError("Usernames use 3–40 lowercase letters, numbers, dots, dashes or underscores.")
+    const email = String(form.get("email")).trim().toLowerCase()
     setPending(true)
     setError("")
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: recruiterEmail(username),
-      password: String(form.get("password")),
-    })
-    if (error) {
+    try {
+      const result = await signUpEmployer(supabase.auth, {
+        email,
+        password: String(form.get("password")),
+        confirm: String(form.get("confirm")),
+        fullName: String(form.get("name")),
+        company: String(form.get("company")),
+        jobTitle: String(form.get("title") ?? ""),
+      }, `${window.location.origin}/auth/callback`)
+      setDone({ email, ...result })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Registration is unavailable. Try again shortly.")
+    } finally {
       setPending(false)
-      return setError(
-        /Invalid login/i.test(error.message)
-          ? "The username or password doesn't match a recruiter account."
-          : explain(error),
+    }
+  }
+
+  const aside = "Employers see only what students choose to share with them, and only after HI Skill has checked the company."
+  if (done)
+    return (
+      <AuthFrame
+        title={done.confirm ? "Check your email" : "Account created"}
+        intro={done.confirm ? `We sent a confirmation link to ${done.email}.` : "Sign in with your email and password."}
+        aside={aside}
+      >
+        {done.confirm && (
+          <Notice title="Open the link, then sign in">
+            <p>
+              After confirming, sign in on the recruiter sign-in page with this email and your password to register
+              your company. If the email doesn't arrive within a few minutes, check your spam folder.
+            </p>
+          </Notice>
+        )}
+        <Button asChild>
+          <Link to="/recruiter/sign-in">Go to recruiter sign-in</Link>
+        </Button>
+      </AuthFrame>
+    )
+
+  return (
+    <AuthFrame
+      title="Register as an employer"
+      intro="Create your login, then add your company. HI Skill checks every company before its jobs reach students."
+      aside={aside}
+    >
+      <form className="form" onSubmit={submit}>
+        {error && <Notice tone="error">{error}</Notice>}
+        <TextField label="Company name" name="company" autoComplete="organization" required minLength={2} maxLength={120} />
+        <TextField label="Your full name" name="name" autoComplete="name" required maxLength={80} />
+        <TextField label="Your job title" name="title" autoComplete="organization-title" maxLength={120} hint="Optional." />
+        <TextField label="Work email" name="email" type="email" autoComplete="email" required />
+        <TextField
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={12}
+          hint="At least 12 characters."
+        />
+        <TextField label="Confirm password" name="confirm" type="password" autoComplete="new-password" required minLength={12} />
+        <label className="check">
+          <input type="checkbox" required />
+          <span>
+            I have read the{" "}
+            <Link className="link" to="/privacy" target="_blank">
+              privacy notice
+            </Link>{" "}
+            and I'm registering on behalf of this company.
+          </span>
+        </label>
+        <Submit pending={pending} size="lg">
+          Create employer account
+        </Submit>
+        <p className="muted small">
+          Already registered?{" "}
+          <Link className="link" to="/recruiter/sign-in">
+            Sign in
+          </Link>
+        </p>
+      </form>
+    </AuthFrame>
+  )
+}
+
+export function RecruiterGoogleCallback() {
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [error, setError] = useState("")
+  const request = useRef<Promise<string> | null>(null)
+  useEffect(() => {
+    let active = true
+    if (!request.current) {
+      const callback = new URLSearchParams(params)
+      const hash = new URLSearchParams(window.location.hash.slice(1))
+      for (const key of ["error", "error_code"]) {
+        if (hash.has(key)) callback.set(key, hash.get(key)!)
+      }
+      window.history.replaceState(window.history.state, "", window.location.pathname)
+      request.current = finishGoogle(supabase, recruiterExchange, callback).catch(() => "failed")
+    }
+    request.current.then(status => {
+      if (!active) return
+      if (status === "approved") navigate("/recruiter", { replace: true })
+      else setError(googleMessage(status))
+    })
+    return () => { active = false }
+  }, [navigate, params])
+  return (
+    <AuthFrame title={error ? "Google sign-in unavailable" : "Checking recruiter access"}>
+      {error && <Notice tone="error">{error}</Notice>}
+      {error && <Link className="link" to="/recruiter/sign-in" replace>Return to recruiter sign-in</Link>}
+    </AuthFrame>
+  )
+}
+
+export function RecruiterSignIn() {
+  const { session, ready, role, signOut } = useAuth()
+  const [params] = useSearchParams()
+  const location = useLocation()
+  const demo = import.meta.env.DEV && import.meta.env.VITE_RECRUITER_DEMO
+  const setup = !demo && params.get("setup") === "1"
+  const navigate = useNavigate()
+  const [error, setError] = useState("")
+  const [pending, setPending] = useState(false)
+  if (!ready) return null
+  if (session && !pending) {
+    if (role === "recruiter" && !setup) return <Navigate to={recruiterDestination(session.user)} replace />
+    return (
+      <AuthFrame title="Already signed in" intro="Sign out before using another account or a setup code.">
+        <Button onClick={() => void signOut()}>Sign out</Button>
+        <Link to={homeFor(role)}>Return to dashboard</Link>
+      </AuthFrame>
+    )
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const login = String(form.get("username"))
+    const problem = checkRecruiterLogin(login)
+    if (problem) return setError(problem)
+    setPending(true)
+    setError("")
+    try {
+      const destination = await authenticateRecruiter(
+        supabase.auth, recruiterLoginEmail(login, RECRUITER_EMAIL_DOMAIN), String(form.get("credential")), setup,
       )
-    }
-    if (data.user.app_metadata?.role !== "recruiter") {
-      await supabase.auth.signOut()
+      navigate(destination, { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in unavailable. Try again shortly.")
       setPending(false)
-      return setError("The username or password doesn't match a recruiter account.")
     }
-    setPending(false)
-    navigate(data.user.user_metadata?.password_set ? "/recruiter" : "/recruiter/set-password", {
-      replace: true,
-    })
   }
 
   return (
     <AuthFrame
-      title="Recruiter sign-in"
-      intro="Use the username HI Skill gave you."
-      aside="Recruiter accounts are created by HI Skill after the employer is checked. Students only hear from real companies."
+      title={setup ? "Set or reset your password" : "Recruiter sign-in"}
+      intro={setup ? "Enter your username and the single-use code from HI Skill." : "Use your recruiter username or work email, and your password."}
+      aside="HI Skill checks every company before its jobs reach students. Students only hear from real companies."
     >
-      <form className="form" onSubmit={submit}>
+      {demo && <Notice>Local demo with sample data. Sign in as jakkularohit.</Notice>}
+      {!setup && !demo && (
+        <div className="stack" style={gap(8)}>
+          <Button type="button" variant="outline" size="lg" disabled={pending} onClick={async () => {
+            setPending(true)
+            setError("")
+            try {
+              await ensureGoogleEnabled()
+              await startGoogle(supabase, recruiterExchange)
+            } catch (err) {
+              setPending(false)
+              setError(err instanceof GoogleDisabled ? err.message : googleMessage("failed"))
+            }
+          }}>Continue with Google</Button>
+          <p className="small muted">First time? Sign in with your username and connect your approved Google account from Overview.</p>
+        </div>
+      )}
+      {!setup && location.state?.passwordSaved && <Notice>Password saved. Sign in with your new password.</Notice>}
+      {!setup && location.state?.emailConfirmed && (
+        <Notice tone="success">Email confirmed. Sign in with your work email and password to register your company.</Notice>
+      )}
+      <form key={String(setup)} className="form" onSubmit={submit}>
         {error && <Notice tone="error">{error}</Notice>}
         <TextField
-          label="Username"
+          label={setup ? "Username" : "Username or work email"}
           name="username"
           autoComplete="username"
           autoCapitalize="none"
@@ -400,22 +588,35 @@ export function RecruiterSignIn() {
           required
         />
         <TextField
-          label="Password"
-          name="password"
+          label={setup ? "Single-use code" : "Password"}
+          name="credential"
           type="password"
-          autoComplete="current-password"
+          autoComplete={setup ? "one-time-code" : "current-password"}
           required
         />
         <Submit pending={pending} size="lg">
-          Sign in
+          {setup ? "Continue" : "Sign in"}
         </Submit>
       </form>
+      {!demo && <>
+      <Link className="link small" to={setup ? "/recruiter/sign-in" : "/recruiter/sign-in?setup=1"} onClick={() => setError("")}>
+        {setup ? "Sign in with a password" : "Use a setup or password reset code"}
+      </Link>
+      {!setup && (
+        <p className="small">
+          New employer?{" "}
+          <Link className="link" to="/recruiter/register">
+            Register your company
+          </Link>
+        </p>
+      )}
       <p className="muted small">
-        Forgot your password or need an account?{" "}
-        <Link className="link" to="/employers">
+        Need a code? Ask your HI Skill administrator or{" "}
+        <Link className="link" to="/contact">
           Contact HI Skill
         </Link>
       </p>
+      </>}
     </AuthFrame>
   )
 }

@@ -180,9 +180,9 @@ export function AnalysisPanel({ projectId, status, draft }: { projectId: string;
               <p>{task.error}</p>
             </Notice>
           )}
-          {!active(liveStatus) && ai.data && !ai.data.available && liveStatus !== "done" && (
+          {!active(liveStatus) && (ai.isError || (ai.data && !ai.data.available)) && liveStatus !== "done" && (
             <p className="small muted" style={{ marginTop: 10 }}>
-              AI service: {ai.data.reason}
+              AI analysis temporarily unavailable.
             </p>
           )}
           {request.error && (

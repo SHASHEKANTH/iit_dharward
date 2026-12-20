@@ -5,10 +5,8 @@ Two kinds of call:
   the audit log see the real actor.
 * `auth_admin_*` uses the secret key and exists only for what RLS cannot do:
   creating, updating and deleting Auth users.
-* `service_*` also uses the secret key and is called only by the background
-  worker (app.tasks.worker): reading a project's evidence and calling the
-  `worker_*` database functions, which are granted to service_role alone.
-  No request handler calls these.
+* Service RPCs are restricted to worker jobs and the authenticated administrator's
+  generated question write. Reads from the assessment API use the caller's token.
 """
 
 from collections.abc import AsyncIterator
@@ -91,6 +89,22 @@ class Supabase:
         result: dict[str, Any] = await self._check(response)
         return result
 
+    async def auth_admin_get_user(self, user_id: str) -> dict[str, Any]:
+        response = await self.http.get(
+            f"{self.base}/auth/v1/admin/users/{user_id}", headers=self._secret_headers()
+        )
+        result: dict[str, Any] = await self._check(response)
+        return result
+
+    async def auth_admin_recovery(self, email: str) -> dict[str, Any]:
+        response = await self.http.post(
+            f"{self.base}/auth/v1/admin/generate_link",
+            headers=self._secret_headers(),
+            json={"type": "recovery", "email": email},
+        )
+        result: dict[str, Any] = await self._check(response)
+        return result
+
     async def auth_admin_update_user(self, user_id: str, payload: dict[str, Any]) -> None:
         response = await self.http.put(
             f"{self.base}/auth/v1/admin/users/{user_id}",
@@ -105,7 +119,7 @@ class Supabase:
         )
         await self._check(response)
 
-    # --- Worker only -------------------------------------------------------
+    # --- Privileged RPCs -------------------------------------------------------
 
     async def service_rpc(self, name: str, args: dict[str, Any]) -> Any:
         response = await self.http.post(

@@ -25,6 +25,10 @@ class FakeSupabase:
         self.project = project
         self.rpcs: list[tuple[str, dict[str, Any]]] = []
         self.keys: set[str] = set()
+        self.material: dict[str, Any] | None = None
+        self.material_data: bytes | None = None
+        # Per-test answers for table reads, checked before the defaults below.
+        self.routes: dict[str, list[dict[str, Any]]] = {}
 
     def rpc(self, name: str) -> dict[str, Any]:
         return next(args for n, args in self.rpcs if n == name)
@@ -35,6 +39,8 @@ class FakeSupabase:
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.keys.add(request.headers.get("apikey", ""))
         path = request.url.path
+        if path.removeprefix("/rest/v1/") in self.routes:
+            return httpx.Response(200, json=self.routes[path.removeprefix("/rest/v1/")])
         if path.startswith("/rest/v1/rpc/"):
             name = path.rsplit("/", 1)[-1]
             self.rpcs.append((name, json.loads(request.content)))
@@ -46,6 +52,12 @@ class FakeSupabase:
                 task = {"id": "t1", "type": self.task_type, "subject_id": PROJECT}
                 return httpx.Response(200, json=[task])
             return httpx.Response(200, json=None)
+        if path == "/rest/v1/study_materials":
+            return httpx.Response(200, json=[self.material] if self.material else [])
+        if path == "/storage/v1/object/study-materials/u/materials/paper.txt":
+            if self.material_data is None:
+                return httpx.Response(404, json={"message": "Object not found"})
+            return httpx.Response(200, content=self.material_data)
         if path == "/rest/v1/projects":
             row = {
                 "id": PROJECT,
@@ -205,3 +217,171 @@ async def test_expired_attempts_are_submitted_with_the_secret_key() -> None:
     assert await w.expire_attempts() == 2
     assert fake.names() == ["worker_expire_attempts"]
     assert fake.keys == {SECRET}
+
+
+PAPER_TXT = (
+    b"Fifth semester examination 2024\nAnswer all questions.\n"
+    b"Q1. Explain normalisation with an example. (6 marks)\n"
+    b"Q2. Write SQL to join two tables. [4 marks]\n"
+)
+
+
+def material_fake(kind: str = "previous_paper", data: bytes | None = PAPER_TXT) -> FakeSupabase:
+    fake = FakeSupabase("material_extract")
+    fake.material = {
+        "id": PROJECT,
+        "kind": kind,
+        "file_name": "paper.txt",
+        "storage_key": "u/materials/paper.txt",
+        "bytes": len(data or b"x"),
+    }
+    fake.material_data = data
+    return fake
+
+
+@pytest.mark.anyio
+async def test_material_job_saves_text_topics_and_questions() -> None:
+    fake = material_fake()
+    assert await worker(fake, ScriptedProvider([])).run_once() is True
+    result = fake.rpc("worker_complete_material")["p_result"]
+    assert [q["number"] for q in result["questions"]] == ["1", "2"]
+    assert [q["marks"] for q in result["questions"]] == [6, 4]
+    assert result["chunks"][0]["line_start"] == 1 and result["chunks"][0]["method"] == "text"
+    assert result["pages_needing_ocr"] == [] and result["ocr_available"] is False
+    assert result["needs_review"] is False and result["languages"] == {"latin": 1.0}
+    assert fake.keys == {SECRET}
+
+
+@pytest.mark.anyio
+async def test_notes_are_not_searched_for_questions() -> None:
+    fake = material_fake(kind="notes")
+    await worker(fake, ScriptedProvider([])).run_once()
+    assert fake.rpc("worker_complete_material")["p_result"]["questions"] == []
+
+
+@pytest.mark.anyio
+async def test_missing_or_empty_material_fails_without_retry() -> None:
+    fake = material_fake(data=None)
+    await worker(fake, ScriptedProvider([])).run_once()
+    fail = fake.rpc("worker_fail")
+    assert fail["p_retryable"] is False and "upload it again" in fail["p_error"]
+    assert "worker_complete_material" not in fake.names()
+
+    fake = material_fake(data=b"   \n  ")
+    await worker(fake, ScriptedProvider([])).run_once()
+    fail = fake.rpc("worker_fail")
+    assert fail["p_retryable"] is False and fail["p_error"].startswith("No text could be read")
+
+
+@pytest.mark.anyio
+async def test_worker_claims_material_jobs() -> None:
+    fake = FakeSupabase(None)
+    await worker(fake, ScriptedProvider([])).run_once()
+    assert "material_extract" in fake.rpc("worker_claim")["p_types"]
+
+
+TEST_ID = "pt-1"
+SQL_ID = "skill-sql"
+PASSAGE = "A primary key uniquely identifies each row in a table."
+QUESTION = {
+    "type": "mcq_single",
+    "skill": "SQL",
+    "topic": "Keys",
+    "difficulty": "easy",
+    "prompt": "What does a primary key do in a table?",
+    "options": ["Identifies each row", "Sorts rows", "Encrypts data", "Deletes rows"],
+    "correct_option": 0,
+    "explanation": "The notes say it uniquely identifies each row.",
+    "source": {"passage": 1, "quote": "uniquely identifies each row"},
+    "based_on_exam_question": "E1",
+    "confidence": "high",
+}
+
+
+def practice_fake(test: bool = True, chunks: bool = True) -> FakeSupabase:
+    fake = FakeSupabase("item_generation")
+    fake.routes = {
+        "practice_tests": [
+            {
+                "id": TEST_ID,
+                "student_id": "u",
+                "material_ids": ["m1"],
+                "topics": [],
+                "skill_ids": [SQL_ID],
+                "question_types": ["mcq_single"],
+                "difficulty": "easy",
+                "question_count": 1,
+                "language": "en",
+                "use_exam_questions": True,
+            }
+        ]
+        if test
+        else [],
+        "study_materials": [{"id": "m1", "title": "DBMS notes"}],
+        "material_chunks": [
+            {
+                "id": "c1",
+                "material_id": "m1",
+                "page": 2,
+                "line_start": None,
+                "line_end": None,
+                "content": PASSAGE,
+            }
+        ]
+        if chunks
+        else [],
+        "material_questions": [
+            {"id": "eq1", "number": "3", "page": 2, "text": "Explain primary keys."}
+        ],
+        "skills": [{"id": SQL_ID, "name": "SQL"}],
+        "questions": [],
+    }
+    return fake
+
+
+@pytest.mark.anyio
+async def test_practice_test_job_saves_sourced_questions() -> None:
+    fake = practice_fake()
+    ai = ScriptedProvider([{"questions": [QUESTION]}])
+    assert await worker(fake, ai).run_once() is True
+    result = fake.rpc("worker_complete_practice_test")["p_result"]
+    [q] = result["questions"]
+    assert q["chunk_id"] == "c1" and q["quote"] == "uniquely identifies each row"
+    assert q["skill_id"] == SQL_ID and q["exam_question_id"] == "eq1"
+    assert q["answer"] == {"correct": ["a"]}
+    assert result["model_ref"]["prompt_version"] == "material-questions-1"
+    assert "[1] DBMS notes, page 2" in ai.prompts[0].user
+    assert fake.keys == {SECRET}
+
+
+@pytest.mark.anyio
+async def test_practice_test_job_waits_when_the_ai_is_down() -> None:
+    fake = practice_fake()
+    await worker(fake, ScriptedProvider([], available=False)).run_once()
+    assert "worker_defer" in fake.names()
+    assert "worker_fail" not in fake.names()
+
+
+@pytest.mark.anyio
+async def test_practice_test_job_fails_clearly() -> None:
+    fake = practice_fake(test=False)
+    await worker(fake, ScriptedProvider([])).run_once()
+    assert fake.rpc("worker_fail")["p_retryable"] is False
+
+    fake = practice_fake(chunks=False)
+    await worker(fake, ScriptedProvider([])).run_once()
+    assert "no readable text" in fake.rpc("worker_fail")["p_error"]
+
+    bad = {**QUESTION, "source": {"passage": 1, "quote": "foreign keys link tables"}}
+    fake = practice_fake()
+    await worker(fake, ScriptedProvider([{"questions": [bad]}] * 6)).run_once()
+    fail = fake.rpc("worker_fail")
+    assert fail["p_retryable"] is False
+    assert "worker_complete_practice_test" not in fake.names()
+
+
+@pytest.mark.anyio
+async def test_worker_claims_generation_jobs() -> None:
+    fake = FakeSupabase(None)
+    await worker(fake, ScriptedProvider([])).run_once()
+    assert "item_generation" in fake.rpc("worker_claim")["p_types"]

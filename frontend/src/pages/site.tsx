@@ -104,34 +104,20 @@ export function SiteLayout() {
 
 /* -------------------------------------------------------------------- home */
 
-function Specimen() {
+function AssessmentGuide() {
   return (
-    <figure className="specimen" aria-label="Example of a skill record">
-      <div className="specimen-head">
-        <h2>SQL</h2>
-        <State tone="line">Example record</State>
-      </div>
-      <pre className="code" aria-label="Excerpt from a student's project file">
-        <span className="ln">3</span>SELECT c.name, COUNT(o.id) AS orders{"\n"}
-        <span className="ln">4</span>FROM customers c{"\n"}
-        <span className="hit">
-          <span className="ln">5</span>LEFT JOIN orders o ON o.customer_id = c.id
-        </span>
-        {"\n"}
-        <span className="ln">6</span>GROUP BY c.name;
-      </pre>
+    <aside className="specimen" aria-label="Assessment guide">
+      <div className="specimen-head"><h2>How your skills are measured</h2></div>
       <div className="specimen-finding bracket">
-        <strong>Keeps customers who have no orders</strong>
-        <p className="muted small">
-          Line 5 uses a LEFT JOIN, so the report still lists every customer. The student explained
-          this choice in their own words.
-        </p>
+        <strong>Reviewed questions</strong>
+        <p className="muted small">An administrator checks questions and answer keys against uploaded learning materials before publication.</p>
       </div>
-      <div className="specimen-meta">
-        <State tone="teal">Evidence-supported</State>
-        <span>From a submitted project file, line 5</span>
+      <div className="specimen-finding bracket">
+        <strong>Evidence from your answers</strong>
+        <p className="muted small">Your report shows topic scores and source references. Skills with too few answers stay unverified.</p>
       </div>
-    </figure>
+      <div className="specimen-meta"><Link className="text-link" to="/jobs">Explore job requirements</Link></div>
+    </aside>
   )
 }
 
@@ -166,7 +152,7 @@ export function Home() {
               </Button>
             </div>
           </div>
-          <Specimen />
+          <AssessmentGuide />
         </div>
       </section>
 
@@ -181,7 +167,7 @@ export function Home() {
               <span className="step-number">Step 1</span>
               <h3>Claim the skills you have</h3>
               <p>
-                Pick from 32 skills across programming, data, web, testing and workplace
+                Choose skills across programming, data, web, testing and workplace
                 communication, and say honestly how strong you are.
               </p>
             </li>
@@ -226,8 +212,7 @@ export function Home() {
             <div>
               <State tone="teal">Assessed</State>
               <p>
-                You completed a practical assessment for the skill. Assessments are being prepared
-                and are not open yet.
+                You answered enough graded questions to establish a level for this skill.
               </p>
             </div>
             <div>
@@ -470,11 +455,9 @@ export function About() {
         </li>
         <li>Apply to jobs and decide which submitted projects each employer receives.</li>
       </ul>
-      <h2>What is not open yet</h2>
+      <h2>How skill labels work</h2>
       <p>
-        Practical assessments and the automatic evidence review are still being built and tested.
-        Until they open, every skill shows as Claimed. We will never show a label that the evidence
-        doesn't support.
+        Skill labels reflect your claims, reviewed work and completed assessments.
       </p>
       <h2>Fair by design</h2>
       <p>

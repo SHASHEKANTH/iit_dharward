@@ -10,6 +10,7 @@ type AuthState = {
   session: Session | null
   ready: boolean
   account: Tables<"users"> | null
+  googleSession: string | null
   accountLoading: boolean
   /** Role from the server-only app_metadata; never from user-editable data. */
   role: Role | null
@@ -20,11 +21,15 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null)
 
-function claims(session: Session | null): { aal: "aal1" | "aal2" | null } {
+function claims(session: Session | null): { aal: "aal1" | "aal2" | null; googleSession?: string } {
   if (!session) return { aal: null }
   try {
     const payload = JSON.parse(atob(session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))
-    return { aal: payload.aal === "aal2" ? "aal2" : "aal1" }
+    return {
+      aal: payload.aal === "aal2" ? "aal2" : "aal1",
+      googleSession: payload.amr?.some((entry: { method: string }) => entry.method === "oauth")
+        ? payload.session_id ?? "unknown" : undefined,
+    }
   } catch {
     return { aal: "aal1" }
   }
@@ -61,13 +66,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const metaRole = session?.user.app_metadata?.role
   const role: Role | null = session ? (metaRole === "admin" || metaRole === "recruiter" ? metaRole : "student") : null
 
+  const token = claims(session)
   const value: AuthState = {
     session,
     ready,
     account: account.data ?? null,
     accountLoading: account.isLoading,
     role,
-    aal: claims(session).aal,
+    aal: token.aal,
+    googleSession: token.googleSession ?? null,
     signOut: async () => {
       await supabase.auth.signOut()
       queryClient.clear()

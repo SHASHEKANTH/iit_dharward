@@ -8,6 +8,7 @@ import { useAuth } from "@/lib/auth"
 import { bytes, date, languages, workMode } from "@/lib/format"
 import { checkFile, documentFileRule, mimeFor, openPrivateFile, storageKey, upload } from "@/lib/files"
 import { useSkillLibrary } from "@/lib/skills"
+import { educationLevels, usePublishedRoles } from "@/lib/roles"
 import type { Enums } from "@/lib/database.types"
 import { Empty, gap, LoadError, Loading, Notice, PageHead, SelectField, State, Submit, TextArea, TextField } from "@/ui"
 
@@ -46,6 +47,7 @@ export function StudentProfile() {
       ) : (
         <div className="stack" style={gap(20)}>
           <ProfileForm profile={profile.data!} />
+          <GoalSkills />
           <Documents />
         </div>
       )}
@@ -54,6 +56,12 @@ export function StudentProfile() {
 }
 
 type Profile = NonNullable<ReturnType<typeof useProfile>["data"]>
+
+const splitList = (v: string) =>
+  v
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
 
 const httpsUrl = (v: string) => !v || /^https:\/\/[^\s]+\.[^\s]+/.test(v)
 const githubUrl = (v: string) => !v || /^https:\/\/github\.com\/[A-Za-z0-9-]{1,39}\/?$/.test(v)
@@ -69,7 +77,9 @@ function ProfileForm({ profile }: { profile: Profile }) {
     graduation_year: profile.graduation_year?.toString() ?? "",
     education: profile.education ?? "",
     location: profile.location ?? "",
-    target_role: profile.target_role ?? "",
+    target_role_id: profile.target_role_id ?? "",
+    education_level: profile.education_level ?? "",
+    interests: (profile.interests ?? []).join(", "),
     about: profile.about ?? "",
     experience: profile.experience ?? "",
     github_url: profile.github_url ?? "",
@@ -83,6 +93,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
     discoverable: profile.discoverable,
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const roles = usePublishedRoles()
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const toggle = <K extends "preferred_work_modes" | "employment_types">(k: K, value: string) =>
     setF({
@@ -106,7 +117,9 @@ function ProfileForm({ profile }: { profile: Profile }) {
           graduation_year: year,
           education: f.education.trim() || null,
           location: f.location.trim() || null,
-          target_role: f.target_role.trim() || null,
+          target_role_id: f.target_role_id || null,
+          education_level: f.education_level || null,
+          interests: splitList(f.interests),
           about: f.about.trim() || null,
           experience: f.experience.trim() || null,
           github_url: f.github_url.trim().replace(/\/$/, "") || null,
@@ -130,6 +143,7 @@ function ProfileForm({ profile }: { profile: Profile }) {
       qc.invalidateQueries({ queryKey: ["student-profile"] })
       qc.invalidateQueries({ queryKey: ["account"] })
       qc.invalidateQueries({ queryKey: ["student-summary"] })
+      qc.invalidateQueries({ queryKey: ["skill-profile"] })
     },
   })
 
@@ -143,6 +157,8 @@ function ProfileForm({ profile }: { profile: Profile }) {
     if (!githubUrl(f.github_url.trim())) next.github_url = "Use your profile address, like https://github.com/yourname"
     if (!httpsUrl(f.portfolio_url.trim())) next.portfolio_url = "Use a full address starting with https://"
     if (f.preferred_locations.split(",").filter((s) => s.trim()).length > 10) next.preferred_locations = "List up to 10 places."
+    const interests = splitList(f.interests)
+    if (interests.length > 10 || interests.join("").length > 400) next.interests = "List up to 10 short interests."
     setErrors(next)
     if (Object.keys(next).length === 0) save.mutate()
   }
@@ -155,7 +171,27 @@ function ProfileForm({ profile }: { profile: Profile }) {
       <div className="form-grid">
         <TextField label="Full name" value={name} onChange={(e) => setName(e.target.value)} error={errors.name} maxLength={80} autoComplete="name" />
         <TextField label="Where you live" optional value={f.location} onChange={set("location")} maxLength={120} hint="City and state, for example Hubballi, Karnataka" />
-        <TextField label="Role you're aiming for" optional value={f.target_role} onChange={set("target_role")} maxLength={120} />
+        <SelectField
+          label="Career role you're aiming for"
+          optional
+          value={f.target_role_id}
+          onChange={set("target_role_id")}
+          disabled={roles.isLoading}
+          hint={
+            roles.error
+              ? "Career roles couldn't load. Try again later."
+              : roles.data?.length === 0
+                ? "HI Skill hasn't published any career roles yet."
+                : "Your skill profile compares your results with what this role needs."
+          }
+          options={[
+            ["", "Not chosen"],
+            ...(roles.data ?? []).map((r) => [r.id, r.name] as [string, string]),
+            ...(f.target_role_id && !roles.data?.some((r) => r.id === f.target_role_id)
+              ? [[f.target_role_id, (profile.target_role ?? "Current role") + " (no longer offered)"] as [string, string]]
+              : []),
+          ]}
+        />
         <SelectField
           label="Language you prefer"
           hint="You can answer assessments and the viva in this language. It never affects scores."
@@ -163,14 +199,25 @@ function ProfileForm({ profile }: { profile: Profile }) {
           onChange={set("preferred_language")}
           options={Object.entries(languages)}
         />
+        <TextField
+          className="span-2"
+          label="Career interests"
+          optional
+          value={f.interests}
+          onChange={set("interests")}
+          error={errors.interests}
+          maxLength={400}
+          hint="Separate with commas, for example: data analysis, web apps, cloud"
+        />
         <TextArea className="span-2" label="Short introduction" optional value={f.about} onChange={set("about")} maxLength={1000} rows={3} />
       </div>
 
       <h3 className="form-section">Education</h3>
       <div className="form-grid">
         <TextField label="College or university" optional value={f.college} onChange={set("college")} maxLength={160} hint="Recruiters can't filter or rank by college." />
-        <TextField label="Course" optional value={f.course} onChange={set("course")} maxLength={120} hint="For example BCA, B.E. Computer Science, Diploma" />
-        <TextField label="Specialisation" optional value={f.specialisation} onChange={set("specialisation")} maxLength={120} />
+        <SelectField label="Education level" optional value={f.education_level} onChange={set("education_level")} options={educationLevels} />
+        <TextField label="Degree or course" optional value={f.course} onChange={set("course")} maxLength={120} hint="For example BCA, B.E., B.Tech, Diploma" />
+        <TextField label="Branch or specialisation" optional value={f.specialisation} onChange={set("specialisation")} maxLength={120} hint="For example Computer Science, Electronics" />
         <TextField
           label="Graduation year"
           optional
@@ -442,5 +489,104 @@ function AddDocument({ kind, onClose }: { kind: null | "resume" | "certificate";
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/* Skills the student wants to develop. Choosing one doesn't claim it; it marks
+   it as a learning goal on the skill profile. */
+function GoalSkills() {
+  const { session } = useAuth()
+  const qc = useQueryClient()
+  const library = useSkillLibrary()
+  const goals = useQuery({
+    queryKey: ["goal-skills", session?.user.id],
+    enabled: !!session,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("student_goal_skills").select("skill_id, skills(name)").order("created_at")
+      if (error) throw new Error(explain(error))
+      return data
+    },
+  })
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["goal-skills"] })
+    qc.invalidateQueries({ queryKey: ["skill-profile"] })
+  }
+  const add = useMutation({
+    mutationFn: async (skill: string) => {
+      const { error } = await supabase.from("student_goal_skills").insert({ student_id: session!.user.id, skill_id: skill })
+      if (error) throw new Error(explain(error))
+    },
+    onSuccess: refresh,
+  })
+  const remove = useMutation({
+    mutationFn: async (skill: string) => {
+      const { error } = await supabase.from("student_goal_skills").delete().eq("student_id", session!.user.id).eq("skill_id", skill)
+      if (error) throw new Error(explain(error))
+    },
+    onSuccess: refresh,
+  })
+  const [choice, setChoice] = useState("")
+  const chosen = new Set((goals.data ?? []).map((g) => g.skill_id))
+  const options = (library.data?.skills ?? []).filter((s) => !chosen.has(s.id))
+  const full = chosen.size >= 15
+
+  return (
+    <section className="panel stack" style={gap(12)} aria-labelledby="goal-skills">
+      <div className="panel-head">
+        <h2 id="goal-skills">Skills you want to develop</h2>
+        <p>Up to 15. These are learning goals, not claims. Your skill profile shows them alongside your target role.</p>
+      </div>
+      {goals.isLoading || library.isLoading ? (
+        <Loading rows={1} />
+      ) : goals.error || library.error ? (
+        <LoadError error={goals.error ?? library.error} retry={() => { goals.refetch(); library.refetch() }} />
+      ) : (
+        <>
+          {(add.error || remove.error) && <Notice tone="error">{(add.error ?? remove.error)!.message}</Notice>}
+          {goals.data!.length === 0 ? (
+            <p className="muted small" style={{ margin: 0 }}>No skills chosen yet.</p>
+          ) : (
+            <ul className="chips" aria-label="Chosen skills">
+              {goals.data!.map((g) => (
+                <li key={g.skill_id}>
+                  <State tone="line">
+                    {g.skills?.name}{" "}
+                    <button
+                      type="button"
+                      className="chip-remove"
+                      aria-label={`Remove ${g.skills?.name}`}
+                      disabled={remove.isPending}
+                      onClick={() => remove.mutate(g.skill_id)}
+                    >
+                      ×
+                    </button>
+                  </State>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!full && (
+            <form
+              className="row"
+              style={{ alignItems: "end", ...gap(12) }}
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (choice) add.mutate(choice, { onSuccess: () => setChoice("") })
+              }}
+            >
+              <SelectField
+                label="Add a skill to develop"
+                value={choice}
+                onChange={(e) => setChoice(e.target.value)}
+                options={[["", "Choose a skill"], ...options.map((s) => [s.id, s.name] as [string, string])]}
+              />
+              <Submit pending={add.isPending} disabled={!choice}>
+                Add
+              </Submit>
+            </form>
+          )}
+        </>
+      )}
+    </section>
   )
 }

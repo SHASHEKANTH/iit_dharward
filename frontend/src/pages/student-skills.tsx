@@ -1,3 +1,4 @@
+import { AssessmentSummary } from "@/pages/assessments"
 import { useMemo, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -337,7 +338,7 @@ function LevelScale({ claimed, demonstrated }: { claimed: number; demonstrated: 
       <div className="level-track" aria-hidden>
         {[0, 1, 2, 3, 4].map((n) => (
           <span key={n} className="level-tick" style={{ left: `${n * 25}%` }}>
-            <span>{n === 0 ? "None" : levelLabel[n]}</span>
+            <span>{n === 0 ? "Below level 1" : levelLabel[n]}</span>
           </span>
         ))}
         <span className="level-mark" data-kind="claimed" style={{ left: `${claimed * 25}%` }} />
@@ -356,7 +357,7 @@ function LevelScale({ claimed, demonstrated }: { claimed: number; demonstrated: 
           <dt>
             <span className="key" style={{ background: "#12665f" }} aria-hidden /> Demonstrated
           </dt>
-          <dd>{demonstrated != null ? `${demonstrated} · ${demonstrated === 0 ? "None" : levelLabel[demonstrated]}` : "Not yet demonstrated"}</dd>
+          <dd>{demonstrated != null ? `${demonstrated} · ${demonstrated === 0 ? "Below level 1" : levelLabel[demonstrated]}` : "Not yet demonstrated"}</dd>
         </div>
       </dl>
     </div>
@@ -406,9 +407,9 @@ export function StudentSkillDetail() {
           <section className="panel">
             <div className="panel-head">
               <h2>Claimed and demonstrated level</h2>
-              <p>The gap between the two markers is what evidence and assessments can close.</p>
+              <p>{skill.assessed_level != null ? "Based on graded answers." : "Based on project evidence when available."}</p>
             </div>
-            <LevelScale claimed={skill.claimed_level} demonstrated={skill.evidence_level} />
+            <LevelScale claimed={skill.claimed_level} demonstrated={skill.assessed_level ?? skill.evidence_level} />
             <p className="small muted" style={{ marginTop: 14 }}>
               {stageById[skill.stage].hint} Stored labels: <SkillLabels labels={skill.state_labels} />
             </p>
@@ -418,10 +419,7 @@ export function StudentSkillDetail() {
             <div className="panel-head">
               <h2>Assessments</h2>
             </div>
-            <Empty title="No assessments taken">
-              Knowledge assessments for this skill open in a later release. Results will show here with a score, a level
-              estimate and a confidence, each explained.
-            </Empty>
+            <AssessmentSummary skillId={skill.skill_id} />
           </section>
           <SkillFindings skillId={skill.skill_id} />
         </div>

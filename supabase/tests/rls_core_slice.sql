@@ -4,13 +4,13 @@
 -- exception, so everything is rolled back.
 -- Expected result: an error whose message starts with "ALL PASSED (rolled back)".
 -- Any message starting with "FAIL" names the broken rule.
--- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–7) — ALL PASSED, 12 stages.
+-- Last run: 20 Dec 2026 on hi-skill-dev (migrations 1–15, 17–19) — ALL PASSED, 12 stages.
 
 do $test$
 declare
   sa uuid := gen_random_uuid(); sb uuid := gen_random_uuid();
   rc uuid := gen_random_uuid(); ad uuid := gen_random_uuid();
-  co uuid; pj uuid; jb uuid; ap uuid; n int; ok text := ''; failed boolean;
+  skill_count int; other_co uuid; co uuid; pj uuid; jb uuid; ap uuid; n int; ok text := ''; failed boolean;
 begin
   insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data, aud, role) values
    (sa, 'rls-a@test.invalid', '{}', '{"display_name":"A"}', 'authenticated', 'authenticated'),
@@ -22,14 +22,25 @@ begin
   select count(*) into n from public.student_profiles where user_id in (sa,sb,rc,ad);
   if n <> 2 then raise exception 'FAIL student profiles %', n; end if;
   insert into public.companies (name, status) values ('RLS Test Co', 'pending') returning id into co;
+  insert into public.companies (name, status) values ('Other RLS Co', 'pending') returning id into other_co;
   insert into public.recruiter_profiles (user_id, company_id, full_name) values (rc, co, 'R');
+  insert into public.recruiter_accounts(user_id, username) values (rc, 'rls-' || rc::text);
   ok := ok || 'setup ';
 
+  -- Simulate a password write only on the temporary fixture.
+  update auth.users set encrypted_password = gen_random_uuid()::text where id in (rc,sa,ad);
+  if not exists (select from auth.users where id = rc
+    and raw_app_meta_data @> '{"role":"recruiter","recruiter_password_set":true}') then
+    raise exception 'FAIL password trigger';
+  end if;
+  if exists (select from auth.users where id in (sa,ad)
+    and raw_app_meta_data ? 'recruiter_password_set') then raise exception 'FAIL role regression'; end if;
+  select count(*) into skill_count from public.skills;
   -- Anonymous visitor
   execute 'set local role anon';
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
   begin perform 1 from public.users; raise exception 'FAIL anon read users'; exception when insufficient_privilege then null; end;
-  select count(*) into n from public.skills; if n <> 32 then raise exception 'FAIL anon skills %', n; end if;
+  select count(*) into n from public.skills; if n <> skill_count or n = 0 then raise exception 'FAIL anon skills %', n; end if;
   select count(*) into n from public.companies where id=co; if n <> 0 then raise exception 'FAIL anon sees pending company'; end if;
   ok := ok || 'anon ';
 
@@ -65,7 +76,13 @@ begin
   ok := ok || 'forged ';
 
   -- Recruiter: no student data; cannot publish or self-verify while pending
-  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','aal','aal1','app_metadata',json_build_object('role','recruiter'))::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','amr','[{"method":"password"}]'::jsonb,
+    'app_metadata',json_build_object('role','recruiter'),
+    'user_metadata',json_build_object('password_set',true))::text, true);
+  if app.recruiter_company() is not null then raise exception 'FAIL untrusted setup flag'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','amr','[{"method":"password"}]'::jsonb,'aal','aal1','app_metadata',json_build_object('role','recruiter','recruiter_password_set',true))::text, true);
+  if app.recruiter_company() is distinct from co then raise exception 'FAIL own company'; end if;
+  if exists (select from public.companies where id = other_co) then raise exception 'FAIL other company'; end if;
   select count(*) into n from public.student_profiles; if n <> 0 then raise exception 'FAIL recruiter sees profiles'; end if;
   select count(*) into n from public.projects; if n <> 0 then raise exception 'FAIL recruiter sees projects'; end if;
   insert into public.jobs (company_id, title, description, location, work_mode) values (co, 'Junior developer', 'Write and test Python services for our team.', 'Hubballi', 'hybrid') returning id into jb;
@@ -86,7 +103,7 @@ begin
   ok := ok || 'admin ';
 
   -- Verified company publishes; visitors see the live job
-  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','aal','aal1','app_metadata',json_build_object('role','recruiter'))::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','amr','[{"method":"password"}]'::jsonb,'aal','aal1','app_metadata',json_build_object('role','recruiter','recruiter_password_set',true))::text, true);
   update public.jobs set status='confirmed' where id=jb;
   execute 'set local role anon';
   perform set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -105,7 +122,7 @@ begin
   if not failed then raise exception 'FAIL student shortlisted self'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub',sb,'role','authenticated','aal','aal1','app_metadata','{}'::json)::text, true);
   select count(*) into n from public.job_applications; if n <> 0 then raise exception 'FAIL B sees A application'; end if;
-  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','aal','aal1','app_metadata',json_build_object('role','recruiter'))::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','amr','[{"method":"password"}]'::jsonb,'aal','aal1','app_metadata',json_build_object('role','recruiter','recruiter_password_set',true))::text, true);
   update public.job_applications set stage='shortlisted', stage_reason='Strong Python sample' where id=ap;
   get diagnostics n = row_count; if n <> 1 then raise exception 'FAIL recruiter stage update'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub',sa,'role','authenticated','aal','aal1','app_metadata','{}'::json)::text, true);
@@ -114,7 +131,7 @@ begin
   ok := ok || 'applications ';
 
   -- Snapshot is built by the server from real records
-  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','aal','aal1','app_metadata',json_build_object('role','recruiter'))::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub',rc,'role','authenticated','amr','[{"method":"password"}]'::jsonb,'aal','aal1','app_metadata',json_build_object('role','recruiter','recruiter_password_set',true))::text, true);
   select count(*) into n from public.job_applications a
     where a.id = ap and a.shared->>'name' = 'A' and a.shared->>'email' = 'rls-a@test.invalid'
       and jsonb_array_length(a.shared->'projects') = 1

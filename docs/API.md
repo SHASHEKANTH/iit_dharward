@@ -34,7 +34,7 @@
 | Method and path | Access | Purpose |
 |---|---|---|
 | — | Public | Student sign-up, sign-in, reset and refresh go **directly to Supabase Auth** through `supabase-js`. |
-| `POST /auth/recruiter/sign-in` | Public, rate-limited | `{ username, password }` → Supabase session. A generic error on any failure, then lockout after 5 failures. |
+| Recruiter sign-in (Supabase Auth SDK) | Public, Supabase rate limits | The browser maps username to synthetic email and calls `signInWithPassword` or `verifyOtp` with type `recovery`. Both require the recruiter role. |
 | `POST /auth/admin/sign-in` | Public, rate-limited | `{ email, password }` → session at `aal1`. The client then completes TOTP with Supabase MFA to reach `aal2`. |
 | `GET /me` | Signed in | `{ id, role, display_name, aal, status }` |
 
@@ -105,8 +105,9 @@ Every query is limited to `app.recruiter_company()`. Candidate data comes **only
 | `GET /admin/overview` | Exceptions by urgency: open reviews, failed tasks, failing job sources, health |
 | `GET /admin/students?q=` · `GET /admin/students/{id}` · `POST /admin/students/{id}/status` | Search by permitted identifier. Suspend or activate `{ status, reason }` with an impact preview. |
 | `GET /admin/companies` · `POST /admin/companies` · `POST /admin/companies/{id}/verify` | Employer checks |
-| `GET /admin/recruiters` · `POST /admin/recruiters` | Provision `{ company_id, username, contact }` → creates the Supabase user and a one-time password shown **once**, never logged |
-| `POST /admin/recruiters/{id}/reset-password` · `POST /admin/recruiters/{id}/status` | Recovery, suspension and unlock, each with a reason |
+| `POST /admin/recruiters` | Provision `{ company_id, username, full_name, job_title? }` for a verified company. Returns `{ user_id, username, setup_code }`. Deliver the expiring code privately to the verified recipient. |
+| `POST /admin/recruiters/{id}/reset-password` | Returns `{ setup_code }` for an active recruiter. The current password remains valid until replaced. Never log or cache either setup response. |
+| `POST /admin/users/{id}/status` | Suspend or reactivate with `{ status, reason }`. |
 | `GET /admin/jobs?status=` · `POST /admin/jobs/{id}/status` | Moderate: confirm imported, unpublish, expire |
 | `GET /admin/job-sources` · `POST /admin/job-sources` · `POST /admin/job-sources/{id}/import` | Sources and imports (`202 task`) |
 | `GET` / `POST` / `PATCH /admin/skills…` | Taxonomy, aliases, prerequisites (cycle and duplicate checks) |

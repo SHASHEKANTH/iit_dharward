@@ -3,6 +3,9 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react
 import type { LucideIcon } from "lucide-react"
 import { LogOut, Menu, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useQuery } from "@tanstack/react-query"
+import { googleMessage, googleStatus } from "@/lib/recruiterGoogle"
+import { supabase } from "@/lib/supabase"
 import { homeFor, useAuth, type Role } from "@/lib/auth"
 import { gap, initials, Logo, Notice } from "@/ui"
 
@@ -21,7 +24,16 @@ const signInPath: Record<Role, string> = {
 
 /** Client-side routing guard. The database (RLS) and API enforce the same rules. */
 export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
-  const { session, ready, role: current, aal, account, accountLoading, signOut } = useAuth()
+  const { session, ready, role: current, aal, account, accountLoading, signOut, googleSession } = useAuth()
+  const checkGoogle = role === "recruiter" && current === role && !!googleSession
+  const approval = useQuery({
+    queryKey: ["google-access", googleSession],
+    enabled: checkGoogle,
+    queryFn: () => googleStatus(supabase),
+    refetchOnWindowFocus: true,
+    refetchInterval: 30000,
+    staleTime: 0,
+  })
   const location = useLocation()
   if (!ready || (session && accountLoading)) return <div className="splash">Loading your account…</div>
   if (!session)
@@ -44,11 +56,19 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
       </div>
     )
   if (role === "admin" && aal !== "aal2") return <Navigate to="/admin/sign-in" replace />
-  if (account && account.status !== "active")
+  if (checkGoogle && approval.isLoading) return <div className="splash">Checking recruiter access…</div>
+  if (checkGoogle && approval.data !== "approved") return (
+    <div className="page container">
+      <Notice tone="error">{googleMessage(approval.data ?? "failed")}</Notice>
+      <Button onClick={() => void signOut()}>Sign out</Button>
+    </div>
+  )
+  const invalidRecruiter = role === "recruiter" && account?.role !== "recruiter"
+  if (invalidRecruiter || (account && account.status !== "active"))
     return (
       <div className="page">
         <div className="container" style={{ maxWidth: 560 }}>
-          <Notice tone="error" title="This account is suspended">
+          <Notice tone="error" title={invalidRecruiter ? "Recruiter access could not be verified" : "This account is suspended"}>
             <p>Contact HI Skill if you think this is a mistake.</p>
           </Notice>
           <Button variant="outline" onClick={() => signOut()} style={{ marginTop: 16 }}>
@@ -134,6 +154,7 @@ export function Portal({ role, nav }: { role: Role; nav: NavItem[] }) {
           </Button>
         </div>
         <main id="main" tabIndex={-1} className="portal-main">
+          {import.meta.env.DEV && import.meta.env.VITE_RECRUITER_DEMO && <Notice>Local demo - Sample data only</Notice>}
           <Outlet />
         </main>
       </div>

@@ -1,6 +1,8 @@
+import { AssessmentSummary } from "@/pages/assessments"
+import { ClipboardList } from "lucide-react"
 import { Link } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { BriefcaseBusiness, FileStack, FolderGit2, House, Inbox, Sparkles, UserRound } from "lucide-react"
+import { BookOpen, BriefcaseBusiness, ListChecks, FileStack, FolderGit2, House, Inbox, Sparkles, Target, UserRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CategoryBars, ChartFrame, LevelBars, LevelRadar, StageDonut, WeeklyBars } from "@/components/charts"
 import { explain, supabase } from "@/lib/supabase"
@@ -14,6 +16,10 @@ import { Empty, gap, LoadError, Loading, Notice, PageHead, State } from "@/ui"
 export const studentNav: NavItem[] = [
   { to: "/student", label: "Overview", icon: House, end: true },
   { to: "/student/profile", label: "Profile", icon: UserRound },
+  { to: "/student/skill-profile", label: "Skill profile", icon: Target },
+  { to: "/student/materials", label: "Study materials", icon: BookOpen },
+  { to: "/student/practice", label: "Practice tests", icon: ListChecks },
+  { to: "/student/assessments", label: "Assessments", icon: ClipboardList },
   { to: "/student/skills", label: "Skills", icon: Sparkles },
   { to: "/student/projects", label: "Projects", icon: FolderGit2 },
   { to: "/student/applications", label: "Applications", icon: Inbox },
@@ -179,10 +185,10 @@ function Overview({ s, e }: { s: Summary; e: Evidence }) {
     .slice()
     .sort((a, b) => b.claimed_level - a.claimed_level || a.name.localeCompare(b.name))
     .slice(0, 12)
-    .map((k) => ({ name: k.name, claimed: k.claimed_level, demonstrated: k.evidence_level }))
+    .map((k) => ({ name: k.name, claimed: k.claimed_level, demonstrated: k.assessed_level ?? k.evidence_level }))
   const radarRows = e.skills
-    .filter((k) => k.evidence_level != null)
-    .map((k) => ({ name: k.name, claimed: k.claimed_level, demonstrated: k.evidence_level! }))
+    .filter((k) => k.assessed_level != null || k.evidence_level != null)
+    .map((k) => ({ name: k.name, claimed: k.claimed_level, demonstrated: k.assessed_level ?? k.evidence_level! }))
   const categories = [...new Set(e.skills.map((k) => k.category))].sort()
   const categoryRows = categories.map((c) => {
     const row: Record<string, string | number> = { category: c }
@@ -254,7 +260,7 @@ function Overview({ s, e }: { s: Summary; e: Evidence }) {
         </div>
         <ChartFrame
           title="Claimed and demonstrated level"
-          question="How does the level you claim compare with the level your evidence shows?"
+          question="The latest graded level is shown when available. Otherwise the chart uses reviewed project evidence."
           empty={e.skills.length === 0 && <Empty title="No skills yet" />}
           legend={
             <ul className="chart-legend">
@@ -271,13 +277,13 @@ function Overview({ s, e }: { s: Summary; e: Evidence }) {
             rows: levelRows.map((r) => [
               r.name,
               `${r.claimed} · ${levelLabel[r.claimed]}`,
-              r.demonstrated == null ? "Not yet demonstrated" : `${r.demonstrated} · ${r.demonstrated === 0 ? "None" : levelLabel[r.demonstrated]}`,
+              r.demonstrated == null ? "Not yet demonstrated" : `${r.demonstrated} · ${r.demonstrated === 0 ? "Below level 1" : levelLabel[r.demonstrated]}`,
             ]),
           }}
         >
           {radarRows.length === 0 && (
             <p className="chart-note">
-              No skill has a demonstrated level yet. It appears once your evidence has been analysed or you pass an
+              No skill has a demonstrated level yet. It appears once your evidence has been analysed or you complete an
               assessment, so only your claims are drawn for now.
             </p>
           )}
@@ -305,9 +311,7 @@ function Overview({ s, e }: { s: Summary; e: Evidence }) {
           >
             <WeeklyBars rows={weeks} />
           </ChartFrame>
-          <Notice title="Assessment charts come with assessments">
-            <p>Scores over time and results by category appear once knowledge assessments open in a later release.</p>
-          </Notice>
+          <AssessmentSummary />
         </section>
         <section className="panel">
           <div className="panel-head">
